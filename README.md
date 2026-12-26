@@ -11,7 +11,7 @@ Aplikasi versi web dapat diakses langsung melalui GitHub Pages:
 
 | Tampilan Desktop | Tampilan Mobile |
 | :---: | :---: |
-| ![Desktop Preview](docs/desktop-preview.png) | ![Mobile Preview](docs/mobile-preview.png) |
+| ![Desktop Preview](docs/desktop-preview.png) | ![Mobile Preview](docs/mobile-preview.jpeg) |
 
 ## Fitur Utama
 - **Manajemen Tugas & Jadwal:** Daftar tugas (*To-Do & Prioritas*), label/tag kategori, serta dukungan jadwal berulang (*daily/weekly*).

@@ -3903,15 +3903,9 @@ function setMarkdownInto(el, markdownText) {
 
       async function extractPdfPagePreviews(file) {
         const pdf = await loadPdfDocument(file);
-        const previewCount = Math.min(MAX_DOCUMENT_PREVIEW_IMAGES, pdf.numPages);
-        const pageNumbers = previewCount === 1
-          ? [1]
-          : Array.from({ length: previewCount }, (_, index) => Math.round(1 + index * (pdf.numPages - 1) / (previewCount - 1)));
         const images = [];
-        let imageBytes = 0;
-        let omittedImages = pdf.numPages - pageNumbers.length;
         try {
-          for (const pageNumber of pageNumbers) {
+          for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
             const page = await pdf.getPage(pageNumber);
             const initialViewport = page.getViewport({ scale: 1 });
             const scale = Math.min(1, MAX_PDF_PREVIEW_DIMENSION / Math.max(initialViewport.width, initialViewport.height));
@@ -3927,10 +3921,6 @@ function setMarkdownInto(el, markdownText) {
             });
             canvas.width = 0;
             canvas.height = 0;
-            if (imageBytes + blob.size > MAX_DOCUMENT_PREVIEW_IMAGE_BYTES) {
-              omittedImages++;
-              continue;
-            }
             images.push({
               id: uid(),
               name: `${file.name} · Halaman ${pageNumber}`,
@@ -3941,13 +3931,12 @@ function setMarkdownInto(el, markdownText) {
               previewUrl: URL.createObjectURL(blob),
               slideNumber: pageNumber
             });
-            imageBytes += blob.size;
           }
         } catch (error) {
           images.forEach((image) => URL.revokeObjectURL(image.previewUrl));
           throw error;
         }
-        return { images, omittedImages };
+        return { images, omittedImages: 0 };
       }
 
       async function extractPptxContent(file, includeImages = true) {

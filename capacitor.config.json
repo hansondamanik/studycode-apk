@@ -1,0 +1,10 @@
+{
+  "appId": "com.studycode.ai",
+  "appName": "StudyCode AI",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#6366F1"
+    }
+  }
+}

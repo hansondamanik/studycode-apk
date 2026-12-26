@@ -7,11 +7,11 @@ Aplikasi versi web dapat diakses langsung melalui GitHub Pages:
 [https://hansondamanik.github.io/studycode-apk/](https://hansondamanik.github.io/studycode-apk/)
 
 ## Preview / Screenshots
-*(Tambahkan screenshot tampilan aplikasi kamu di folder `docs/`, lalu sesuaikan nama filenya di bawah ini)*
+
 
 | Tampilan Desktop | Tampilan Mobile |
 | :---: | :---: |
-| ![Desktop Preview](docs/desktop-preview.png) | ![Mobile Preview](docs/mobile-preview.jpeg) |
+| <img src="docs/desktop-preview.png" width="600" alt="Desktop Preview" /> | <img src="docs/mobile-preview.jpeg" width="240" alt="Mobile Preview" /> |
 
 ## Fitur Utama
 - **Manajemen Tugas & Jadwal:** Daftar tugas (*To-Do & Prioritas*), label/tag kategori, serta dukungan jadwal berulang (*daily/weekly*).

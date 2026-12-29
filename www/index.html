@@ -578,6 +578,66 @@
     #codingDiffCard #diffBeforeContainer,
     #codingDiffCard #diffAfterContainer { color: #e2e8f0; }
 
+    /* ---------- C Syntax Highlighting Overlay (Dark & Light Mode) ---------- */
+    .c-editor-shell {
+      position: relative;
+      border-radius: 0.75rem;
+      overflow: hidden;
+    }
+    .c-editor-shell.is-c-active #codingHighlightLayer { display: block; }
+    .c-editor-shell.is-c-active #codingCodeInput {
+      background: transparent !important;
+      color: transparent !important;
+      caret-color: var(--sc-text) !important;
+      position: relative;
+      z-index: 2;
+    }
+    #codingHighlightLayer {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      margin: 0;
+      padding: 0.625rem 0.875rem;
+      font-family: var(--sc-font-mono) !important;
+      font-size: 13px !important;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow: hidden;
+      pointer-events: none;
+      background: var(--sc-input);
+      border: 1px solid transparent;
+      border-radius: 0.75rem;
+      color: var(--sc-text);
+      tab-size: 4;
+    }
+    .c-editor-shell.is-c-active #codingCodeInput {
+      font-size: 13px !important;
+      line-height: 1.5 !important;
+      font-family: var(--sc-font-mono) !important;
+      tab-size: 4;
+    }
+    .c-tok-comment { color: #7b8ba5; font-style: italic; }
+    .c-tok-string { color: #86efac; }
+    .c-tok-preproc { color: #fca5a5; font-weight: 700; }
+    .c-tok-header { color: #fcd34d; }
+    .c-tok-keyword { color: #c4b5fd; font-weight: 700; }
+    .c-tok-func { color: #7dd3fc; font-weight: 600; }
+    .c-tok-number { color: #fdba74; }
+    html.light-mode .c-tok-comment { color: #64748b; }
+    html.light-mode .c-tok-string { color: #047857; }
+    html.light-mode .c-tok-preproc { color: #be123c; }
+    html.light-mode .c-tok-header { color: #b45309; }
+    html.light-mode .c-tok-keyword { color: #6d28d9; }
+    html.light-mode .c-tok-func { color: #0369a1; }
+    html.light-mode .c-tok-number { color: #c2410c; }
+    #cOutput {
+      background: var(--sc-code-bg) !important;
+      color: #6ee7b7 !important;
+      border-color: var(--sc-code-border) !important;
+    }
+
     /* ---------- Forms, Inputs & Interactive Feedback ---------- */
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(#cmdPaletteInput),
     textarea,
@@ -1941,6 +2001,7 @@
               <select id="codingLang" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-indigo-500">
                 <option value="HTML/CSS/JavaScript">HTML / CSS / JavaScript</option>
                 <option value="Python">Python</option>
+                <option value="C">C (.c)</option>
                 <option value="C++">C++</option>
                 <option value="PHP / Laravel">PHP / Laravel</option>
                 <option value="SQL / MySQL">SQL / MySQL</option>
@@ -1959,20 +2020,33 @@
 
           <!-- Header Tab Editor vs Live Output Preview -->
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
               <button id="codingTabEditor" type="button" class="text-xs font-medium px-3 py-1 rounded-lg bg-indigo-600 text-white transition">📝 Editor Kode</button>
               <button id="codingTabPreview" type="button" class="text-xs font-medium px-3 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition">▶ Live Output (HTML/CSS/JS)</button>
+              <span id="codingFileBadge" class="hidden text-[10px] font-mono px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300">main.c</span>
             </div>
-            <button id="codingRunPreviewBtn" type="button" class="text-[11px] font-medium px-3 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 transition">↻ Jalankan Preview</button>
-            <button id="codingRunPythonBtn" type="button" class="hidden text-[11px] font-medium px-3 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 transition">▶ Run Python</button>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="codingLoadCTemplateBtn" type="button" class="hidden text-[11px] font-medium px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">↺ Template C</button>
+              <button id="codingRunPreviewBtn" type="button" class="text-[11px] font-medium px-3 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 transition">↻ Jalankan Preview</button>
+              <button id="codingRunPythonBtn" type="button" class="hidden text-[11px] font-medium px-3 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 transition">▶ Run Python</button>
+              <button id="codingRunCBtn" type="button" class="hidden text-[11px] font-medium px-3 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 transition">▶ Simulasi Output (gcc)</button>
+            </div>
           </div>
 
-          <div id="codingEditorWrap">
-            <textarea id="codingCodeInput" rows="8" placeholder="// Tempel potongan kode atau pesan error di sini..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-indigo-100 resize-y focus:outline-none focus:border-indigo-500"></textarea>
+          <div id="codingEditorWrap" class="space-y-2">
+            <div id="codingEditorShell" class="c-editor-shell">
+              <pre id="codingHighlightLayer" aria-hidden="true"></pre>
+              <textarea id="codingCodeInput" rows="8" spellcheck="false" placeholder="// Tempel potongan kode atau pesan error di sini..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-indigo-100 resize-y focus:outline-none focus:border-indigo-500"></textarea>
+            </div>
+            <div id="cStdinWrap" class="hidden">
+              <label for="cStdinInput" class="block text-[11px] font-medium text-slate-400 mb-1">Input stdin untuk <code>scanf()</code> / <code>fgets()</code> (opsional)</label>
+              <textarea id="cStdinInput" rows="2" placeholder="Contoh: 5 atau 10 20" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-indigo-100 resize-y focus:outline-none focus:border-indigo-500"></textarea>
+            </div>
           </div>
           <div id="codingPreviewWrap" class="hidden">
             <iframe id="codingPreviewFrame" sandbox="allow-scripts allow-modals" class="w-full h-72 bg-white border border-slate-700 rounded-xl"></iframe>
             <pre id="pythonOutput" class="hidden mt-2 w-full min-h-24 max-h-64 overflow-auto whitespace-pre-wrap bg-slate-950 text-emerald-300 border border-slate-700 rounded-xl p-3 text-xs font-mono">Output Python akan muncul di sini.</pre>
+            <div id="cOutput" class="hidden mt-2 w-full min-h-24 max-h-80 overflow-auto bg-slate-950 text-emerald-300 border border-slate-700 rounded-xl p-3 text-xs font-mono md-content">Output simulasi gcc akan muncul di sini.</div>
           </div>
 
           <div>
@@ -2050,6 +2124,7 @@
               <select id="vaultFilterLang" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-indigo-500">
                 <option value="ALL">Semua</option>
                 <option value="Python">Python</option>
+                <option value="C">C (.c)</option>
                 <option value="C++">C++</option>
                 <option value="PHP / Laravel">PHP / Laravel</option>
                 <option value="HTML/CSS/JavaScript">HTML/CSS/JS</option>
@@ -2062,6 +2137,7 @@
             <input id="vaultTitleInput" type="text" placeholder="Judul snippet (mis. Rekursi Fibonacci)" required class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500 sm:col-span-2" />
             <select id="vaultLangInput" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500">
               <option value="Python">Python</option>
+              <option value="C">C (.c)</option>
               <option value="C++">C++</option>
               <option value="PHP / Laravel">PHP / Laravel</option>
               <option value="HTML/CSS/JavaScript">HTML/CSS/JS</option>
@@ -3101,7 +3177,8 @@
         const l = String(lang || '').toLowerCase();
         if (['html', 'css', 'js', 'javascript', 'htm', 'xml'].includes(l)) return 'HTML/CSS/JavaScript';
         if (['py', 'python'].includes(l)) return 'Python';
-        if (['cpp', 'c++', 'cc', 'c'].includes(l)) return 'C++';
+        if (['c', 'gcc', 'ansi-c'].includes(l)) return 'C';
+        if (['cpp', 'c++', 'cc'].includes(l)) return 'C++';
         if (['php', 'blade', 'laravel'].includes(l)) return 'PHP / Laravel';
         if (['sql', 'mysql'].includes(l)) return 'SQL / MySQL';
         if (['node', 'ts', 'typescript'].includes(l)) return 'JavaScript / Node.js';
@@ -3111,6 +3188,7 @@
       function openCodeInLab(codeText, langLabel) {
         document.getElementById('codingCodeInput').value = codeText;
         document.getElementById('codingLang').value = mapLangToCodingSelect(langLabel);
+        document.getElementById('codingLang').dispatchEvent(new Event('change', { bubbles: true }));
         switchView('coding');
         showCodingTab('editor');
         showToast('Kode berhasil dimuat ke Lab Coding!', 'success');
@@ -5442,6 +5520,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       document.getElementById('applyAfterCodeBtn').addEventListener('click', () => {
         if (!lastDiffAfterCode) return;
         document.getElementById('codingCodeInput').value = lastDiffAfterCode;
+        document.getElementById('codingCodeInput').dispatchEvent(new Event('input', { bubbles: true }));
         showToast('Kode hasil perbaikan diterapkan ke Editor!', 'success');
       });
 
@@ -5515,9 +5594,15 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         out.innerHTML = '<span class="animate-pulse text-slate-400">Mentor AI sedang memeriksa kode...</span>';
 
         try {
-          const userText = `${taskPrompt}\nBahasa/Stack: ${lang}\nLevel: ${level}\nKonteks/Topik: ${question || '-'}\n\nKode/Error:\n\`\`\`\n${code || '(tidak ada kode ditempel)'}\n\`\`\``;
+          const isC = lang === 'C';
+          const stdinVal = isC ? (document.getElementById('cStdinInput')?.value || '').trim() : '';
+          const stdinBlock = stdinVal ? `\n\nInput stdin (untuk scanf/fgets/getchar):\n\`\`\`\n${stdinVal}\n\`\`\`` : '';
+          const userText = `${taskPrompt}\nBahasa/Stack: ${isC ? 'C (file .c, compiler gcc)' : lang}\nLevel: ${level}\nKonteks/Topik: ${question || '-'}\n\nKode/Error:\n\`\`\`${isC ? 'c' : ''}\n${code || '(tidak ada kode ditempel)'}\n\`\`\`${stdinBlock}`;
+          const systemPrompt = isC
+            ? 'Kamu adalah compiler gcc virtual dan mentor bahasa C (.c) yang sabar, teliti, dan akurat. Jelaskan dalam bahasa Indonesia dengan format Markdown rapi. Kenali sintaks C standar (C99/C11) seperti #include, printf, scanf, pointer, struct, dan memori. Jika ada kesalahan sintaks/tipe, tampilkan pesan error bergaya gcc (misal main.c:4:5: error: ...) dengan penjelasan mudah dipahami. Selalu beri label ```c pada code block dan tampilkan versi kode lengkap yang sudah diperbaiki dalam satu code block utama.'
+            : 'Kamu adalah mentor software engineering yang sabar, teliti, dan praktis. Jelaskan dalam bahasa Indonesia dengan format Markdown rapi. Selalu beri label bahasa pada code block (misal ```python atau ```html) dan tampilkan versi kode lengkap yang sudah diperbaiki dalam satu code block utama.';
           const reply = await callGemini({
-            systemText: 'Kamu adalah mentor software engineering yang sabar, teliti, dan praktis. Jelaskan dalam bahasa Indonesia dengan format Markdown rapi. Selalu beri label bahasa pada code block (misal ```python atau ```html) dan tampilkan versi kode lengkap yang sudah diperbaiki dalam satu code block utama.',
+            systemText: systemPrompt,
             contents: [{ role: 'user', parts: [{ text: userText }] }]
           });
           lastCodingOutput = { title: titleEl.textContent, text: reply };
@@ -6213,16 +6298,108 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
 
       // Pyodide dimuat hanya saat pengguna memilih Python dan menjalankan kode.
       let pyodideInstance = null, pyodideLoading = null;
+      const C_STARTER_CODE = `#include <stdio.h>\n\nint main() {\n    printf("Halo, dunia!\\n");\n    return 0;\n}`;
       const codingLangSelect = document.getElementById('codingLang');
+      const codingCodeInput = document.getElementById('codingCodeInput');
+      const codingEditorShell = document.getElementById('codingEditorShell');
+      const codingHighlightLayer = document.getElementById('codingHighlightLayer');
+      const codingFileBadge = document.getElementById('codingFileBadge');
+      const cTemplateBtn = document.getElementById('codingLoadCTemplateBtn');
+      const cStdinWrap = document.getElementById('cStdinWrap');
+      const cRunBtn = document.getElementById('codingRunCBtn');
+      const cOutput = document.getElementById('cOutput');
       const pythonRunBtn = document.getElementById('codingRunPythonBtn');
       const previewRunBtn = document.getElementById('codingRunPreviewBtn');
+
+      function highlightCCode(src) {
+        const escapeC = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const re = /(\/\*[\s\S]*?\*\/)|(\/\/[^\n]*)|("(?:\\.|[^"\\])*")|('(?:\\.|[^'\\])*')|(<[a-zA-Z0-9_./]+\.h>)|(^\s*#[a-zA-Z_]+)|\b(auto|break|case|char|const|continue|default|do|double|else|enum|extern|float|for|goto|if|inline|int|long|register|restrict|return|short|signed|sizeof|static|struct|switch|typedef|union|unsigned|void|volatile|while)\b|\b(printf|scanf|puts|gets|fgets|fprintf|fscanf|sprintf|snprintf|putchar|getchar|malloc|calloc|realloc|free|strlen|strcpy|strncpy|strcmp|strcat|fopen|fclose|fread|fwrite|exit|atoi|atof|sqrt|pow|abs|main)\b|\b(0x[0-9a-fA-F]+|\d+(?:\.\d+)?[fFlLuU]*)\b/gm;
+        let out = '', last = 0, m;
+        while ((m = re.exec(src)) !== null) {
+          if (m.index > last) out += escapeC(src.slice(last, m.index));
+          const tok = escapeC(m[0]);
+          if (m[1] || m[2]) out += `<span class="c-tok-comment">${tok}</span>`;
+          else if (m[3] || m[4]) out += `<span class="c-tok-string">${tok}</span>`;
+          else if (m[5]) out += `<span class="c-tok-header">${tok}</span>`;
+          else if (m[6]) out += `<span class="c-tok-preproc">${tok}</span>`;
+          else if (m[7]) out += `<span class="c-tok-keyword">${tok}</span>`;
+          else if (m[8]) out += `<span class="c-tok-func">${tok}</span>`;
+          else if (m[9]) out += `<span class="c-tok-number">${tok}</span>`;
+          else out += tok;
+          last = m.index + m[0].length;
+        }
+        if (last < src.length) out += escapeC(src.slice(last));
+        return out + (src.endsWith('\n') ? ' ' : '');
+      }
+
+      function updateCHighlight() {
+        if (!codingEditorShell || !codingHighlightLayer) return;
+        const isC = codingLangSelect.value === 'C';
+        codingEditorShell.classList.toggle('is-c-active', isC);
+        if (!isC) return;
+        codingHighlightLayer.innerHTML = highlightCCode(codingCodeInput.value);
+        codingHighlightLayer.scrollTop = codingCodeInput.scrollTop;
+        codingHighlightLayer.scrollLeft = codingCodeInput.scrollLeft;
+      }
+
       function syncCodingRunner() {
         const isPython = codingLangSelect.value === 'Python';
+        const isC = codingLangSelect.value === 'C';
         pythonRunBtn.classList.toggle('hidden', !isPython);
-        previewRunBtn.classList.toggle('hidden', isPython);
-        document.getElementById('codingTabPreview').textContent = isPython ? '▶ Output Python' : '▶ Live Output (HTML/CSS/JS)';
+        cRunBtn.classList.toggle('hidden', !isC);
+        cTemplateBtn.classList.toggle('hidden', !isC);
+        codingFileBadge.classList.toggle('hidden', !isC);
+        cStdinWrap.classList.toggle('hidden', !isC);
+        previewRunBtn.classList.toggle('hidden', isPython || isC);
+        document.getElementById('codingTabPreview').textContent = isPython
+          ? '▶ Output Python'
+          : (isC ? '▶ Output C (gcc)' : '▶ Live Output (HTML/CSS/JS)');
+        if (isC && !codingCodeInput.value.trim()) {
+          codingCodeInput.value = C_STARTER_CODE;
+        }
+        updateCHighlight();
       }
-      codingLangSelect.addEventListener('change', syncCodingRunner); syncCodingRunner();
+      codingLangSelect.addEventListener('change', syncCodingRunner);
+      codingCodeInput.addEventListener('input', updateCHighlight);
+      codingCodeInput.addEventListener('scroll', () => {
+        if (codingLangSelect.value === 'C') {
+          codingHighlightLayer.scrollTop = codingCodeInput.scrollTop;
+          codingHighlightLayer.scrollLeft = codingCodeInput.scrollLeft;
+        }
+      });
+      codingCodeInput.addEventListener('keydown', (e) => {
+        if (codingLangSelect.value !== 'C') return;
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const start = codingCodeInput.selectionStart;
+          const end = codingCodeInput.selectionEnd;
+          codingCodeInput.value = codingCodeInput.value.slice(0, start) + '    ' + codingCodeInput.value.slice(end);
+          codingCodeInput.selectionStart = codingCodeInput.selectionEnd = start + 4;
+          updateCHighlight();
+        } else if (e.key === 'Enter') {
+          const start = codingCodeInput.selectionStart;
+          const end = codingCodeInput.selectionEnd;
+          const before = codingCodeInput.value.slice(0, start);
+          const lineStart = before.lastIndexOf('\n') + 1;
+          const prevLine = before.slice(lineStart);
+          const baseIndent = (prevLine.match(/^[ \t]*/) || [''])[0];
+          const extra = prevLine.trimEnd().endsWith('{') ? '    ' : '';
+          if (baseIndent || extra) {
+            e.preventDefault();
+            const insert = '\n' + baseIndent + extra;
+            codingCodeInput.value = codingCodeInput.value.slice(0, start) + insert + codingCodeInput.value.slice(end);
+            codingCodeInput.selectionStart = codingCodeInput.selectionEnd = start + insert.length;
+            updateCHighlight();
+          }
+        }
+      });
+      cTemplateBtn.addEventListener('click', () => {
+        codingLangSelect.value = 'C';
+        codingCodeInput.value = C_STARTER_CODE;
+        syncCodingRunner();
+        showToast('Template kode C (.c) dimuat!', 'success');
+      });
+      syncCodingRunner();
       async function getPyodide() {
         if (pyodideInstance) return pyodideInstance;
         if (!pyodideLoading) pyodideLoading = new Promise((resolve,reject)=>{
@@ -6234,15 +6411,42 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       }
       pythonRunBtn.addEventListener('click',async()=>{
         const code=document.getElementById('codingCodeInput').value; const out=document.getElementById('pythonOutput');
-        out.classList.remove('hidden'); out.textContent='Memuat Python WebAssembly...'; pythonRunBtn.disabled=true;
+        out.classList.remove('hidden'); cOutput.classList.add('hidden'); out.textContent='Memuat Python WebAssembly...'; pythonRunBtn.disabled=true;
         try { const py=await getPyodide(); let logs=[]; py.setStdout({batched:s=>logs.push(s)}); py.setStderr({batched:s=>logs.push(s)}); await py.runPythonAsync(code); out.textContent=logs.join('\n') || 'Program selesai tanpa output.'; }
         catch(err){out.textContent=String(err);}
         finally{pythonRunBtn.disabled=false;}
       });
-      document.getElementById('codingTabPreview').addEventListener('click',()=>{
-        if(codingLangSelect.value==='Python'){document.getElementById('codingEditorWrap').classList.add('hidden');document.getElementById('codingPreviewWrap').classList.remove('hidden');document.getElementById('codingPreviewFrame').classList.add('hidden');document.getElementById('pythonOutput').classList.remove('hidden');}
+      cRunBtn.addEventListener('click', async () => {
+        const code = codingCodeInput.value.trim();
+        const stdin = (document.getElementById('cStdinInput')?.value || '').trim();
+        if (!code) { showToast('Isi kode bahasa C terlebih dahulu.', 'error'); return; }
+        document.getElementById('codingEditorWrap').classList.add('hidden');
+        document.getElementById('codingPreviewWrap').classList.remove('hidden');
+        document.getElementById('codingPreviewFrame').classList.add('hidden');
+        document.getElementById('pythonOutput').classList.add('hidden');
+        cOutput.classList.remove('hidden');
+        document.getElementById('codingTabEditor').className = 'text-xs font-medium px-3 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+        document.getElementById('codingTabPreview').className = 'text-xs font-medium px-3 py-1 rounded-lg bg-indigo-600 text-white transition';
+        cOutput.innerHTML = '<span class="animate-pulse text-slate-400">Menjalankan simulasi kompilasi gcc (main.c)...</span>';
+        cRunBtn.disabled = true;
+        try {
+          const stdinBlock = stdin ? `\n\nInput stdin (scanf/fgets/getchar):\n\`\`\`\n${stdin}\n\`\`\`` : '';
+          const reply = await callGemini({
+            systemText: 'Kamu adalah compiler gcc (C99/C11) dan terminal Linux virtual. 1) Periksa sintaks & tipe data kode C terlebih dahulu. Jika ada error atau warning kompilasi, tampilkan pesan error bergaya gcc seperti `main.c:baris:kolom: error: ...` diikuti penjelasan singkat yang ramah dalam bahasa Indonesia dan kode perbaikan lengkap dalam ```c. 2) Jika valid, simulasikan eksekusi `printf`/`scanf` secara akurat memakai stdin jika ada, dan tampilkan output persis seperti terminal dalam blok ```text.',
+            contents: [{ role: 'user', parts: [{ text: `Simulasikan kompilasi dan eksekusi file main.c berikut:\n\`\`\`c\n${code}\n\`\`\`${stdinBlock}` }] }]
+          });
+          setMarkdownInto(cOutput, reply);
+        } catch (err) {
+          cOutput.innerHTML = `<span class="text-rose-400">Error: ${escapeHtml(err.message)}</span>`;
+        } finally {
+          cRunBtn.disabled = false;
+        }
       });
-      document.getElementById('codingTabEditor').addEventListener('click',()=>{document.getElementById('codingPreviewFrame').classList.remove('hidden');document.getElementById('pythonOutput').classList.add('hidden');});
+      document.getElementById('codingTabPreview').addEventListener('click',()=>{
+        if(codingLangSelect.value==='Python'){document.getElementById('codingEditorWrap').classList.add('hidden');document.getElementById('codingPreviewWrap').classList.remove('hidden');document.getElementById('codingPreviewFrame').classList.add('hidden');cOutput.classList.add('hidden');document.getElementById('pythonOutput').classList.remove('hidden');}
+        else if(codingLangSelect.value==='C'){document.getElementById('codingEditorWrap').classList.add('hidden');document.getElementById('codingPreviewWrap').classList.remove('hidden');document.getElementById('codingPreviewFrame').classList.add('hidden');document.getElementById('pythonOutput').classList.add('hidden');cOutput.classList.remove('hidden');}
+      });
+      document.getElementById('codingTabEditor').addEventListener('click',()=>{document.getElementById('codingPreviewFrame').classList.remove('hidden');document.getElementById('pythonOutput').classList.add('hidden');cOutput.classList.add('hidden');updateCHighlight();});
 
       // Preview Markdown dan rumus LaTeX di editor Catatan.
       const noteBody = document.getElementById('noteBodyInput');
@@ -6626,7 +6830,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       data.workspaces = rawWorkspaces.map((item) => ({
         id: String(item?.id || uidLocal()),
         name: String(item?.name || '').trim(),
-        lang: ['HTML/CSS/JavaScript', 'Python', 'C++', 'PHP / Laravel', 'SQL / MySQL', 'JavaScript / Node.js'].includes(String(item?.lang))
+        lang: ['HTML/CSS/JavaScript', 'Python', 'C', 'C++', 'PHP / Laravel', 'SQL / MySQL', 'JavaScript / Node.js'].includes(String(item?.lang))
           ? String(item.lang)
           : 'HTML/CSS/JavaScript',
         level: ['Pemula', 'Menengah', 'Lanjutan'].includes(String(item?.level)) ? String(item.level) : 'Menengah',

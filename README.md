@@ -23,7 +23,7 @@ Aplikasi versi web dapat diakses langsung melalui GitHub Pages:
 ## Teknologi yang Digunakan
 - **Frontend:** HTML, CSS, JavaScript (`www/index.html`)
 - **Backend & Database:** Supabase (Auth & Cloud Sync)
-- **Mobile Packaging:** Capacitor & Android Studio
+- **Mobile:** Capacitor (Android) and a Flutter-native app in `flutter_app/`
 - **Deployment:** GitHub Actions & GitHub Pages (otomatis deploy dari folder `./www`)
 
 ## Struktur Proyek
@@ -31,6 +31,7 @@ Aplikasi versi web dapat diakses langsung melalui GitHub Pages:
 studycode-apk/
 ├── .github/workflows/   # Konfigurasi GitHub Actions untuk deploy GitHub Pages
 ├── android/             # Proyek Android hasil sinkronisasi Capacitor
+├── flutter_app/         # Aplikasi mobile Flutter native (versi awal)
 ├── docs/                # Aset dokumentasi & screenshot untuk README (opsional)
 ├── supabase/migrations/ # Skema migrasi database Supabase
 ├── www/                 # Source code utama web app (index.html)
@@ -65,6 +66,22 @@ Aplikasi ini menggunakan Supabase untuk autentikasi pengguna dan sinkronisasi da
    cd android
    .\gradlew.bat assembleDebug
    ```
+
+### Menjalankan aplikasi Flutter
+
+Aplikasi Flutter native tersedia terpisah di folder `flutter_app/` agar tidak
+mengubah proyek Android Capacitor. Platform Android sudah disiapkan di
+`flutter_app/android/` dengan fitur utama:
+- Dashboard progres mingguan & streak belajar
+- To-Do & Prioritas dengan label/tag, sub-tugas, dan jadwal berulang (`daily`/`weekly`/`monthly`)
+- Penyimpanan lokal offline-first (`shared_preferences`)
+- Timer Pomodoro & Flashcard (*spaced repetition*)
+- Chat AI Bebas & Lab Coding (*Snippet Vault*) menggunakan Gemini API / Backend Proxy
+- Catatan dengan pencarian & filter kategori
+- Autentikasi & sinkronisasi cloud **Supabase** (`studycode_user_data`, kompatibel dengan versi web)
+- Tema Dark Mode & Light Mode
+
+Ikuti [panduan Flutter](./flutter_app/README.md) untuk menjalankan atau membangun APK debug.
 
 ## Roadmap / Pengembangan Selanjutnya
 - [ ] Menambahkan screenshot demo aplikasi pada folder `docs/`

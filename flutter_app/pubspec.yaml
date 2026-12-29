@@ -1,0 +1,27 @@
+name: studycode_mobile
+description: StudyCode AI mobile companion built with Flutter.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+
+dependencies:
+  file_picker: ^13.6.3
+  flutter:
+    sdk: flutter
+  flutter_local_notifications: ^23.2.0
+  flutter_math_fork: 0.7.4
+  http: ^1.2.2
+  shared_preferences: ^2.3.5
+  speech_to_text: ^7.5.0
+
+  material_ui: any
+  timezone: any
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

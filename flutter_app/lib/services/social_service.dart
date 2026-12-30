@@ -442,13 +442,17 @@ class SocialService {
   }
 
   Future<ChatRoom> joinGroupByCode(AuthSession session, String code) async {
+    final normalized = code.trim().replaceAll(RegExp(r'\s+'), '').toUpperCase();
+    if (normalized.isEmpty) {
+      throw SocialException('Masukkan kode undangan grup terlebih dahulu.');
+    }
     final uri = Uri.parse(
       '${AppConfig.supabaseUrl}/rest/v1/rpc/join_group_by_code',
     );
     final res = await _client.post(
       uri,
       headers: _headers(session),
-      body: jsonEncode({'p_invite_code': code.trim().toUpperCase()}),
+      body: jsonEncode({'p_invite_code': normalized}),
     );
     _ensureOk(res);
     final decoded = jsonDecode(res.body);
@@ -480,6 +484,8 @@ class SocialService {
     String? attachmentName,
     String? attachmentType,
     String? replyToId,
+    Map<String, dynamic>? pollData,
+    int? audioDuration,
   }) async {
     final uri = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/messages');
     final body = <String, dynamic>{
@@ -495,6 +501,12 @@ class SocialService {
     }
     if (replyToId != null && replyToId.isNotEmpty) {
       body['reply_to_id'] = replyToId;
+    }
+    if (pollData != null) {
+      body['poll_data'] = pollData;
+    }
+    if (audioDuration != null) {
+      body['audio_duration'] = audioDuration;
     }
     final res = await _client.post(
       uri,
@@ -596,5 +608,114 @@ class SocialService {
         body: jsonEncode({'is_read': true}),
       );
     } catch (_) {}
+  }
+
+  // ---------------- POLLS, REACTIONS & PIN ----------------
+
+  Future<List<PollVote>> fetchPollVotes(
+    AuthSession session,
+    Iterable<String> messageIds,
+  ) async {
+    final ids = messageIds.where((e) => e.isNotEmpty).toSet().toList();
+    if (ids.isEmpty) return [];
+    try {
+      final filter = ids.map((id) => '"$id"').join(',');
+      final uri = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/poll_votes'
+        '?message_id=in.($filter)&select=*',
+      );
+      final res = await _client.get(uri, headers: _headers(session));
+      if (res.statusCode < 200 || res.statusCode >= 300) return [];
+      return _parseList(res.body).map(PollVote.fromJson).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> castPollVote(
+    AuthSession session, {
+    required String messageId,
+    required int optionIndex,
+  }) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/poll_votes?on_conflict=message_id,user_id',
+    );
+    final res = await _client.post(
+      uri,
+      headers: _headers(session, prefer: 'resolution=merge-duplicates'),
+      body: jsonEncode({
+        'message_id': messageId,
+        'user_id': session.userId,
+        'option_index': optionIndex,
+      }),
+    );
+    _ensureOk(res);
+  }
+
+  Future<List<MessageReaction>> fetchReactions(
+    AuthSession session,
+    Iterable<String> messageIds,
+  ) async {
+    final ids = messageIds.where((e) => e.isNotEmpty).toSet().toList();
+    if (ids.isEmpty) return [];
+    try {
+      final filter = ids.map((id) => '"$id"').join(',');
+      final uri = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/message_reactions'
+        '?message_id=in.($filter)&select=*',
+      );
+      final res = await _client.get(uri, headers: _headers(session));
+      if (res.statusCode < 200 || res.statusCode >= 300) return [];
+      return _parseList(res.body).map(MessageReaction.fromJson).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> toggleReaction(
+    AuthSession session, {
+    required String messageId,
+    required String emoji,
+    required bool remove,
+  }) async {
+    if (remove) {
+      final uri = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/message_reactions'
+        '?message_id=eq.${Uri.encodeQueryComponent(messageId)}'
+        '&user_id=eq.${Uri.encodeQueryComponent(session.userId)}'
+        '&emoji=eq.${Uri.encodeQueryComponent(emoji)}',
+      );
+      final res = await _client.delete(uri, headers: _headers(session));
+      _ensureOk(res);
+      return;
+    }
+    final uri = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/message_reactions');
+    final res = await _client.post(
+      uri,
+      headers: _headers(session, prefer: 'resolution=ignore-duplicates'),
+      body: jsonEncode({
+        'message_id': messageId,
+        'user_id': session.userId,
+        'emoji': emoji,
+      }),
+    );
+    _ensureOk(res);
+  }
+
+  Future<SocialMessage> togglePinMessage(
+    AuthSession session,
+    String messageId,
+  ) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/rpc/toggle_pin_message',
+    );
+    final res = await _client.post(
+      uri,
+      headers: _headers(session),
+      body: jsonEncode({'p_message_id': messageId}),
+    );
+    _ensureOk(res);
+    final decoded = jsonDecode(res.body);
+    return SocialMessage.fromJson(Map<String, dynamic>.from(decoded as Map));
   }
 }

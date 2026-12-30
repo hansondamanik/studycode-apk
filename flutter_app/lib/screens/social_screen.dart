@@ -613,9 +613,17 @@ class _SocialScreenState extends State<SocialScreen> {
     );
     ctrl.dispose();
     if (code == null || code.isEmpty) return;
+    final clean = code.replaceAll(RegExp(r'\s+'), '').toUpperCase();
     try {
-      final room = await _sharedSocialService.joinGroupByCode(session, code);
-      _snack('Berhasil bergabung ke "${room.name}"!');
+      final alreadyMember = _rooms.any(
+        (r) => r.isGroup && (r.inviteCode ?? '').trim().toUpperCase() == clean,
+      );
+      final room = await _sharedSocialService.joinGroupByCode(session, clean);
+      _snack(
+        alreadyMember
+            ? 'Kamu sudah tergabung di grup "${room.name}".'
+            : 'Berhasil bergabung ke "${room.name}"!',
+      );
       await _loadAll(silent: true);
     } catch (e) {
       _snack('$e');

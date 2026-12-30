@@ -2757,9 +2757,17 @@
                     <p id="socialChatSubtitle" class="text-[11px] text-slate-400 truncate">Klik teman untuk chat 1-on-1 atau buka grup belajar.</p>
                   </div>
                 </div>
-                <div id="socialChatActions" class="hidden items-center gap-2">
+                <div id="socialChatActions" class="hidden items-center gap-1.5 flex-wrap">
+                  <button type="button" id="socialAudioCallBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-medium transition" title="Panggilan Suara (WebRTC)">📞</button>
+                  <button type="button" id="socialVideoCallBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600/35 border border-sky-500/40 text-sky-300 font-medium transition" title="Video Call (WebRTC)">📹</button>
                   <button type="button" id="socialCopyInviteBtn" class="hidden text-[11px] px-2.5 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-200 font-mono transition">Kode: -</button>
                 </div>
+              </div>
+
+              <div id="socialPinnedBar" class="hidden px-3.5 py-2 bg-amber-500/10 border-b border-amber-500/30 items-center gap-2 text-[11px]">
+                <span class="shrink-0">📌</span>
+                <button type="button" id="socialPinnedJumpBtn" class="flex-1 text-left truncate text-amber-200 hover:underline font-medium">Pesan disematkan</button>
+                <button type="button" id="socialUnpinBtn" class="text-slate-400 hover:text-rose-300 text-[10px] shrink-0" title="Lepas sematan">✕</button>
               </div>
 
               <div id="socialMessagesList" class="flex-1 overflow-y-auto p-4 space-y-2.5">
@@ -2782,17 +2790,28 @@
                   <span id="socialReplyText" class="flex-1 truncate text-slate-300"></span>
                   <button type="button" id="socialReplyCancelBtn" class="text-slate-400 hover:text-white font-bold">✕</button>
                 </div>
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
                   <button type="button" id="socialAttachBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition disabled:opacity-50" title="Lampirkan gambar / PDF / TXT / file kode (maks 10 MB)" disabled>📎 File</button>
                   <input id="socialFileInput" type="file" class="hidden" accept="image/jpeg,image/png,image/webp,image/gif,.pdf,.txt,.md,.c,.h,.cpp,.py,.js,.ts,.html,.css,.dart,.java,.json,.sql" />
+                  <button type="button" id="socialPollOpenBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition disabled:opacity-50" title="Buat Polling" disabled>📊 Poll</button>
                   <button type="button" id="socialMsgTypeText" class="text-[11px] px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-medium transition">Teks</button>
                   <button type="button" id="socialMsgTypeCode" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-medium transition">⟨/⟩ Kode</button>
                   <span id="socialRealtimeDot" class="ml-auto text-[10px] text-slate-500 flex items-center gap-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-slate-500 inline-block"></span> Standby
                   </span>
                 </div>
-                <div class="flex gap-2 items-end">
+                <div id="socialVoiceBar" class="hidden items-center gap-2 rounded-xl bg-rose-950/50 border border-rose-500/40 px-3 py-2 text-xs">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0"></span>
+                  <span class="text-rose-200 font-semibold">Merekam</span>
+                  <span id="socialVoiceTimer" class="font-mono text-rose-100">00:00</span>
+                  <div class="ml-auto flex items-center gap-1.5">
+                    <button type="button" id="socialVoiceCancelBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium">Batal</button>
+                    <button type="button" id="socialVoiceSendBtn" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold">Kirim 🎤</button>
+                  </div>
+                </div>
+                <div id="socialComposerRow" class="flex gap-2 items-end">
                   <textarea id="socialMsgInput" rows="2" placeholder="Tulis pesan untuk teman / grup..." class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500 resize-none disabled:opacity-50" disabled></textarea>
+                  <button id="socialVoiceBtn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 disabled:opacity-50 text-slate-200 text-sm px-3 py-2.5 rounded-xl transition shrink-0" title="Rekam pesan suara" disabled>🎤</button>
                   <button id="socialSendBtn" type="submit" class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition shrink-0" disabled>Kirim</button>
                 </div>
               </form>
@@ -9287,89 +9306,6 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     return data;
   }
 
-  async function saveCloudRow(payload, userId, newRevision) {
-    const latestAllowed = newRevision ? Date.parse(newRevision) + 1 : 0;
-    const row = { user_id: userId, payload, updated_at: new Date(Math.max(Date.now(), latestAllowed)).toISOString() };
-    if (newRevision) {
-      const { data, error } = await sb
-        .from(CLOUD_DATA_TABLE)
-        .update({ payload, updated_at: row.updated_at })
-        .eq('user_id', userId)
-        .eq('updated_at', newRevision)
-        .select('updated_at')
-        .maybeSingle();
-      if (error) throw error;
-      if (!data) {
-        const conflictErr = new Error('SYNC_CONFLICT');
-        conflictErr.isConflict = true;
-        throw conflictErr;
-      }
-      return data.updated_at;
-    }
-    const { data, error } = await sb
-      .from(CLOUD_DATA_TABLE)
-      .insert(row)
-      .select('updated_at')
-      .single();
-    if (error) {
-      if (error.code === '23505') {
-        const conflictErr = new Error('SYNC_CONFLICT');
-        conflictErr.isConflict = true;
-        throw conflictErr;
-      }
-      throw error;
-    }
-    return data.updated_at;
-  }
-
-  async function buildCloudPayload(userId, previousAttachments = []) {
-    const localStorageData = collectLocalStorage(userId, userId, true);
-    const bridge = window.StudyCodeBridge;
-    if (!bridge?.exportNoteAttachments) throw new Error('Fungsi ekspor lampiran belum tersedia.');
-    const { files: localFiles, missingIds } = await bridge.exportNoteAttachments({ allowMissing: true });
-    const prevMap = new Map(previousAttachments.map((item) => [item.id, item]));
-    const uploadedPaths = [];
-    const attachments = [];
-
-    try {
-      for (const file of localFiles) {
-        const path = attachmentPath(userId, file.id);
-        if (!prevMap.has(file.id)) {
-          const blob = base64ToBlob(file.data, file.type);
-          const { error } = await sb.storage.from(CLOUD_FILE_BUCKET).upload(path, blob, {
-            contentType: file.type || 'application/octet-stream',
-            upsert: true
-          });
-          if (error) throw error;
-          uploadedPaths.push(path);
-        }
-        attachments.push({ id: file.id, name: file.name, type: file.type || '', size: Number(file.size) || 0 });
-      }
-      // Preserve metadata for attachments already on cloud even if local blob was evicted
-      missingIds.forEach((id) => {
-        if (prevMap.has(id)) {
-          attachments.push(prevMap.get(id));
-        } else {
-          console.warn('Lampiran lokal tidak ditemukan dan dilewati saat sinkronisasi:', id);
-        }
-      });
-    } catch (error) {
-      await removeNewCloudFiles(uploadedPaths);
-      throw error;
-    }
-
-    const syncMeta = readSyncMeta(userId);
-    return {
-      payload: {
-        version: 2,
-        localStorage: localStorageData,
-        attachments,
-        syncMeta: { updatedAt: Date.now(), keys: syncMeta }
-      },
-      uploadedPaths
-    };
-  }
-
   async function removeNewCloudFiles(paths) {
     if (!paths.length) return;
     const { error } = await sb.storage.from(CLOUD_FILE_BUCKET).remove(paths);
@@ -9826,7 +9762,29 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       pendingShare: null,
       loadedOnce: false,
       groupModalMode: 'create',
-      uploading: false
+      uploading: false,
+      // v3: Polls, Reactions, Voice Note, WebRTC Call
+      pollVotes: [],
+      reactions: [],
+      pollChannel: null,
+      reactChannel: null,
+      callChannel: null,
+      callIncomingChannel: null,
+      mediaRecorder: null,
+      voiceChunks: [],
+      voiceTimer: null,
+      voiceSeconds: 0,
+      voiceCancelled: false,
+      localStream: null,
+      peers: {},
+      callActive: false,
+      callRoomId: null,
+      callType: 'audio',
+      callMuted: false,
+      callCamOff: false,
+      callTimer: null,
+      callSeconds: 0,
+      pendingOffer: null
     };
 
     const $ = (id) => document.getElementById(id);
@@ -9923,7 +9881,8 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     const cleanupChannels = () => {
       if (state.heartbeatTimer) { clearInterval(state.heartbeatTimer); state.heartbeatTimer = null; }
       if (!sb) return;
-      for (const chKey of ['friendChannel', 'msgChannel', 'notifChannel', 'profileChannel']) {
+      if (typeof endWebRtcCall === 'function') endWebRtcCall(false);
+      for (const chKey of ['friendChannel', 'msgChannel', 'notifChannel', 'profileChannel', 'pollChannel', 'reactChannel', 'callChannel', 'callIncomingChannel']) {
         if (state[chKey]) { try { sb.removeChannel(state[chKey]); } catch {} state[chKey] = null; }
       }
       setRealtimeBadge(false);
@@ -10076,6 +10035,15 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           })
           .subscribe();
       }
+      if (!state.callIncomingChannel) {
+        state.callIncomingChannel = sb
+          .channel(`studycode-ring-${state.user.id}`)
+          .on('broadcast', { event: 'call-invite' }, ({ payload }) => {
+            if (!payload || state.callActive) return;
+            handleIncomingCall(payload);
+          })
+          .subscribe();
+      }
       if (!state.profileChannel) {
         state.profileChannel = sb
           .channel(`studycode-profiles-${state.user.id}`)
@@ -10130,6 +10098,26 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         .subscribe((status) => {
           setRealtimeBadge(status === 'SUBSCRIBED');
         });
+
+      if (state.pollChannel) { try { sb.removeChannel(state.pollChannel); } catch {} state.pollChannel = null; }
+      state.pollChannel = sb
+        .channel(`studycode-polls-${roomId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes' }, async () => {
+          if (!state.activeRoom || state.activeRoom.id !== roomId) return;
+          await fetchRoomExtras();
+          renderMessages(false);
+        })
+        .subscribe();
+
+      if (state.reactChannel) { try { sb.removeChannel(state.reactChannel); } catch {} state.reactChannel = null; }
+      state.reactChannel = sb
+        .channel(`studycode-reacts-${roomId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions' }, async () => {
+          if (!state.activeRoom || state.activeRoom.id !== roomId) return;
+          await fetchRoomExtras();
+          renderMessages(false);
+        })
+        .subscribe();
     };
 
     const markRoomRead = async (roomId) => {
@@ -10311,6 +10299,46 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       bar.classList.add('flex');
     };
 
+    const QUICK_EMOJIS = ['👍', '❤️', '😂', '🔥'];
+    const fmtDur = (sec) => {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    };
+
+    const fetchRoomExtras = async () => {
+      if (!sb || !state.messages.length) { state.pollVotes = []; state.reactions = []; return; }
+      const ids = state.messages.map((m) => m.id).filter(Boolean);
+      if (!ids.length) return;
+      try {
+        const pollIds = state.messages.filter((m) => m.message_type === 'poll').map((m) => m.id);
+        const [pvRes, rxRes] = await Promise.all([
+          pollIds.length ? sb.from('poll_votes').select('*').in('message_id', pollIds) : Promise.resolve({ data: [] }),
+          sb.from('message_reactions').select('*').in('message_id', ids)
+        ]);
+        if (!pvRes.error && Array.isArray(pvRes.data)) state.pollVotes = pvRes.data;
+        if (!rxRes.error && Array.isArray(rxRes.data)) state.reactions = rxRes.data;
+      } catch {}
+    };
+
+    const renderPinnedBar = () => {
+      const bar = $('socialPinnedBar');
+      const jump = $('socialPinnedJumpBtn');
+      if (!bar || !jump) return;
+      const pinned = [...state.messages].filter((m) => m.is_pinned).sort((a, b) => String(b.pinned_at || '').localeCompare(String(a.pinned_at || '')))[0];
+      if (!pinned) {
+        bar.classList.add('hidden');
+        bar.classList.remove('flex');
+        bar.dataset.pinId = '';
+        return;
+      }
+      bar.dataset.pinId = pinned.id;
+      jump.textContent = pinned.message_type === 'poll'
+        ? `📊 ${pinned.poll_data?.question || 'Polling'}`
+        : (pinned.message_type === 'voice' ? '🎤 Pesan suara' : (pinned.content || pinned.attachment_name || 'Lampiran'));
+      bar.classList.remove('hidden');
+      bar.classList.add('flex');
+    };
+
     const renderMessages = (autoScroll = true) => {
       const box = $('socialMessagesList');
       if (!box) return;
@@ -10339,7 +10367,17 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           ? `<div class="mb-1.5 pl-2 border-l-2 ${isMe ? 'border-white/70 text-white/80' : 'border-indigo-400 text-slate-300'} text-[10.5px] opacity-90 truncate max-w-full">${esc(replied.content || replied.attachment_name || 'Lampiran')}</div>`
           : '';
         let attachmentHtml = '';
-        if (m.attachment_url && m.attachment_type === 'image') {
+        if (m.attachment_url && m.attachment_type === 'audio') {
+          const durLabel = m.audio_duration ? fmtDur(m.audio_duration) : '';
+          attachmentHtml = `<div class="mb-1.5 flex items-center gap-2 rounded-xl px-2.5 py-2 bg-black/25 border border-white/10 min-w-[210px]">
+            <button type="button" data-voice-play="${esc(m.id)}" class="w-8 h-8 rounded-full bg-indigo-500 hover:bg-indigo-400 text-white text-xs grid place-items-center shrink-0">▶</button>
+            <div class="flex-1 min-w-0">
+              <div class="h-1.5 rounded-full bg-white/15 overflow-hidden"><div data-voice-bar="${esc(m.id)}" class="h-full bg-sky-300 w-0 transition-all"></div></div>
+              <div class="flex justify-between text-[9.5px] opacity-80 mt-1"><span>Voice Note</span><span data-voice-dur="${esc(m.id)}">${esc(durLabel)}</span></div>
+            </div>
+            <audio id="voice-audio-${esc(m.id)}" src="${esc(m.attachment_url)}" preload="metadata" class="hidden"></audio>
+          </div>`;
+        } else if (m.attachment_url && m.attachment_type === 'image') {
           attachmentHtml = `<button type="button" data-social-lightbox="${esc(m.attachment_url)}" data-social-caption="${esc(m.attachment_name || '')}" class="block mb-1.5 rounded-lg overflow-hidden border border-white/10">
             <img src="${esc(m.attachment_url)}" alt="${esc(m.attachment_name || 'gambar')}" class="max-w-[240px] max-h-60 object-cover rounded-lg hover:opacity-95 transition" loading="lazy" />
           </button>`;
@@ -10352,7 +10390,29 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           </div>`;
         }
         let bodyHtml = '';
-        if (m.message_type === 'code') {
+        if (m.message_type === 'poll' && m.poll_data && Array.isArray(m.poll_data.options)) {
+          const votes = state.pollVotes.filter((v) => v.message_id === m.id);
+          const total = votes.length;
+          const myVote = votes.find((v) => v.user_id === uid);
+          const optsHtml = m.poll_data.options.map((opt, idx) => {
+            const count = votes.filter((v) => Number(v.option_index) === idx).length;
+            const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+            const picked = myVote && Number(myVote.option_index) === idx;
+            return `<button type="button" data-poll-vote="${esc(m.id)}" data-poll-idx="${idx}" class="relative w-full text-left rounded-lg overflow-hidden border ${picked ? 'border-emerald-300 bg-emerald-500/20' : 'border-white/15 bg-black/20 hover:bg-black/30'} px-2.5 py-1.5 transition">
+              <div class="absolute inset-y-0 left-0 ${picked ? 'bg-emerald-400/30' : 'bg-indigo-400/25'} transition-all" style="width:${pct}%"></div>
+              <div class="relative flex items-center justify-between gap-2 text-[11px]">
+                <span class="font-medium">${picked ? '✓ ' : ''}${esc(opt)}</span>
+                <span class="font-mono text-[10px] opacity-85 shrink-0">${pct}% (${count})</span>
+              </div>
+            </button>`;
+          }).join('');
+          bodyHtml = `<div class="space-y-1.5 min-w-[220px]">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-amber-300">📊 POLLING</p>
+            <p class="text-xs font-semibold">${esc(m.poll_data.question || m.content)}</p>
+            <div class="space-y-1">${optsHtml}</div>
+            <p class="text-[9.5px] opacity-75">${total} suara</p>
+          </div>`;
+        } else if (m.message_type === 'code') {
           bodyHtml = `<div class="rounded-lg p-2.5 bg-[#070b14] border border-slate-700/80 text-slate-100">
             <div class="flex items-center justify-between mb-1.5">
               <span class="text-[9px] font-bold uppercase tracking-wider text-sky-400">KODE</span>
@@ -10371,14 +10431,25 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         const bubbleClass = m.message_type === 'progress'
           ? 'bg-emerald-950/50 border border-emerald-500/40 text-emerald-50'
           : (isMe ? 'bg-indigo-600 text-white border border-indigo-500/40' : 'bg-slate-800/90 text-slate-100 border border-slate-700');
+        const msgReacts = state.reactions.filter((r) => r.message_id === m.id);
+        const reactPills = QUICK_EMOJIS.map((em) => {
+          const list = msgReacts.filter((r) => r.emoji === em);
+          if (!list.length) return '';
+          const mine = list.some((r) => r.user_id === uid);
+          return `<button type="button" data-social-react="${esc(m.id)}" data-social-emoji="${em}" class="text-[10px] px-1.5 py-0.5 rounded-full border ${mine ? 'bg-indigo-500/40 border-indigo-300 text-white' : 'bg-black/20 border-white/15 text-slate-200'}">${em} ${list.length}</button>`;
+        }).filter(Boolean).join('');
+        const reactRow = reactPills ? `<div class="flex flex-wrap gap-1 mt-1.5">${reactPills}</div>` : '';
         const checkHtml = isMe ? `<span class="ml-1 ${m.is_read ? 'text-sky-200' : 'opacity-65'}" title="${m.is_read ? 'Dibaca' : 'Terkirim'}">${m.is_read ? '✓✓' : '✓'}</span>` : '';
-        return `<div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
-          <div class="max-w-[85%] rounded-2xl px-3 py-2 ${bubbleClass}">
+        return `<div id="social-msg-${esc(m.id)}" class="flex ${isMe ? 'justify-end' : 'justify-start'}">
+          <div class="max-w-[88%] rounded-2xl px-3 py-2 ${bubbleClass} ${m.is_pinned ? 'ring-1 ring-amber-400/70' : ''}">
             ${senderHeader}
             ${replyQuoteHtml}
             ${attachmentHtml}
             ${bodyHtml}
-            <div class="flex items-center justify-end gap-2 mt-1 text-[9.5px] opacity-80">
+            ${reactRow}
+            <div class="flex items-center justify-end gap-1.5 mt-1 text-[9.5px] opacity-85 flex-wrap">
+              ${QUICK_EMOJIS.map((em) => `<button type="button" data-social-react="${esc(m.id)}" data-social-emoji="${em}" title="Reaksi ${em}" class="hover:scale-125 transition opacity-60 hover:opacity-100">${em}</button>`).join('')}
+              <button type="button" data-social-pin-msg="${esc(m.id)}" title="${m.is_pinned ? 'Lepas Sematan' : 'Sematkan Pesan'}" class="hover:opacity-100 ${m.is_pinned ? 'opacity-100 text-amber-300' : 'opacity-65'}">📌</button>
               <button type="button" data-social-reply-msg="${esc(m.id)}" title="Balas" class="hover:opacity-100 opacity-75">↩</button>
               ${isMe ? `<button type="button" data-social-del-msg="${esc(m.id)}" title="Hapus" class="hover:text-rose-200 opacity-75">🗑</button>` : ''}
               <span>${esc(formatTimeShort(m.created_at))}${checkHtml}</span>
@@ -10386,6 +10457,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           </div>
         </div>`;
       }).join('');
+      renderPinnedBar();
       if (autoScroll) box.scrollTop = box.scrollHeight;
     };
 
@@ -10408,18 +10480,20 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       const actions = $('socialChatActions');
       const copyBtn = $('socialCopyInviteBtn');
       if (actions && copyBtn) {
+        actions.classList.remove('hidden');
+        actions.classList.add('flex');
         if (room.is_group && room.invite_code) {
-          actions.classList.remove('hidden'); actions.classList.add('flex');
           copyBtn.classList.remove('hidden');
           copyBtn.textContent = `Kode: ${room.invite_code} (Salin)`;
         } else {
-          actions.classList.add('hidden');
           copyBtn.classList.add('hidden');
         }
       }
       if ($('socialMsgInput')) $('socialMsgInput').disabled = false;
       if ($('socialSendBtn')) $('socialSendBtn').disabled = false;
       if ($('socialAttachBtn')) $('socialAttachBtn').disabled = false;
+      if ($('socialPollOpenBtn')) $('socialPollOpenBtn').disabled = false;
+      if ($('socialVoiceBtn')) $('socialVoiceBtn').disabled = false;
       renderRooms();
       const box = $('socialMessagesList');
       if (box) box.innerHTML = `<p class="text-xs text-slate-400 text-center py-10">Memuat pesan...</p>`;
@@ -10427,7 +10501,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         const { data, error } = await sb.from('messages').select('*').eq('room_id', room.id).order('created_at', { ascending: true }).limit(200);
         if (error) throw error;
         state.messages = data || [];
-        await fetchProfilesByIds(state.messages.map((m) => m.sender_id));
+        await Promise.all([fetchProfilesByIds(state.messages.map((m) => m.sender_id)), fetchRoomExtras()]);
         renderMessages();
         subscribeRoomMessages(room.id);
         void markRoomRead(room.id);
@@ -10496,10 +10570,406 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       modal.classList.add('grid');
     };
 
+    // ================== WEBRTC AUDIO & VIDEO CALL (SUPABASE SIGNALING) ==================
+    const ICE_CONFIG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+
+    const showCallError = (msg) => {
+      const el = $('socialCallError');
+      if (!el) return;
+      if (!msg) { el.classList.add('hidden'); el.textContent = ''; return; }
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    };
+    const updateCallTimer = () => {
+      const el = $('socialCallTimer');
+      if (el) el.textContent = fmtDur(state.callSeconds);
+    };
+    const openCallOverlay = (peerLabel, statusText, incoming = false, isVideo = false) => {
+      const m = $('socialCallModal');
+      if (!m) return;
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      if ($('socialCallPeerName')) $('socialCallPeerName').textContent = peerLabel || 'Panggilan StudyCode';
+      if ($('socialCallStatus')) $('socialCallStatus').textContent = statusText || 'Menghubungkan...';
+      $('socialIncomingCallBtns')?.classList.toggle('hidden', !incoming);
+      $('socialIncomingCallBtns')?.classList.toggle('flex', incoming);
+      $('socialActiveCallBtns')?.classList.toggle('hidden', incoming);
+      $('socialCallCamBtn')?.classList.toggle('hidden', !isVideo);
+      showCallError('');
+    };
+    const ensureCallChannel = (roomId) => {
+      if (state.callChannel && state.callRoomId === roomId) return state.callChannel;
+      if (state.callChannel) { try { sb.removeChannel(state.callChannel); } catch {} state.callChannel = null; }
+      state.callRoomId = roomId;
+      const ch = sb.channel(`studycode-call-${roomId}`, { config: { broadcast: { self: false } } });
+      ch.on('broadcast', { event: 'call-accept' }, async ({ payload }) => {
+        if (!payload?.from || !state.callActive || payload.from === state.user.id) return;
+        if ($('socialCallStatus')) $('socialCallStatus').textContent = 'Terhubung';
+        await createOfferForPeer(payload.from);
+      });
+      ch.on('broadcast', { event: 'call-reject' }, ({ payload }) => {
+        if (!state.callActive) return;
+        notify(`${payload?.name || 'Teman'} menolak panggilan.`, 'info');
+        endWebRtcCall(false);
+      });
+      ch.on('broadcast', { event: 'call-hangup' }, ({ payload }) => {
+        if (payload?.from && state.peers[payload.from]) {
+          try { state.peers[payload.from].close(); } catch {}
+          delete state.peers[payload.from];
+          document.getElementById(`remote-wrap-${payload.from}`)?.remove();
+        }
+        if (Object.keys(state.peers).length === 0 && state.callActive) {
+          notify('Panggilan berakhir.', 'info');
+          endWebRtcCall(false);
+        }
+      });
+      ch.on('broadcast', { event: 'webrtc-offer' }, async ({ payload }) => {
+        if (!payload?.from || payload.to !== state.user.id || !state.callActive) return;
+        const pc = getOrCreatePeer(payload.from);
+        await pc.setRemoteDescription(new RTCSessionDescription(payload.offer));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await ch.send({ type: 'broadcast', event: 'webrtc-answer', payload: { from: state.user.id, to: payload.from, answer } });
+      });
+      ch.on('broadcast', { event: 'webrtc-answer' }, async ({ payload }) => {
+        if (!payload?.from || payload.to !== state.user.id || !state.callActive) return;
+        const pc = state.peers[payload.from];
+        if (pc) await pc.setRemoteDescription(new RTCSessionDescription(payload.answer));
+      });
+      ch.on('broadcast', { event: 'webrtc-ice' }, async ({ payload }) => {
+        if (!payload?.from || payload.to !== state.user.id || !payload.candidate) return;
+        const pc = state.peers[payload.from];
+        if (pc) { try { await pc.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch {} }
+      });
+      ch.subscribe();
+      state.callChannel = ch;
+      return ch;
+    };
+    const getOrCreatePeer = (peerId) => {
+      if (state.peers[peerId]) return state.peers[peerId];
+      const pc = new RTCPeerConnection(ICE_CONFIG);
+      state.peers[peerId] = pc;
+      if (state.localStream) {
+        state.localStream.getTracks().forEach((t) => pc.addTrack(t, state.localStream));
+      }
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate && state.callChannel) {
+          void state.callChannel.send({ type: 'broadcast', event: 'webrtc-ice', payload: { from: state.user.id, to: peerId, candidate: ev.candidate } });
+        }
+      };
+      pc.ontrack = (ev) => {
+        $('socialCallAudioPlaceholder')?.classList.add('hidden');
+        const container = $('socialRemoteVideos');
+        if (!container) return;
+        let wrap = document.getElementById(`remote-wrap-${peerId}`);
+        if (!wrap) {
+          wrap = document.createElement('div');
+          wrap.id = `remote-wrap-${peerId}`;
+          wrap.className = 'w-full max-w-2xl aspect-video rounded-2xl overflow-hidden bg-slate-900 border border-slate-700 grid place-items-center relative';
+          const vid = document.createElement('video');
+          vid.autoplay = true;
+          vid.playsInline = true;
+          vid.className = 'w-full h-full object-cover';
+          wrap.appendChild(vid);
+          container.appendChild(wrap);
+        }
+        const vid = wrap.querySelector('video');
+        if (vid && ev.streams?.[0]) vid.srcObject = ev.streams[0];
+        if ($('socialCallStatus')) $('socialCallStatus').textContent = 'Terhubung';
+        if (!state.callTimer) {
+          state.callSeconds = 0;
+          $('socialCallTimer')?.classList.remove('hidden');
+          updateCallTimer();
+          state.callTimer = setInterval(() => { state.callSeconds++; updateCallTimer(); }, 1000);
+        }
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'connected' && $('socialCallStatus')) $('socialCallStatus').textContent = 'Terhubung';
+      };
+      return pc;
+    };
+    const createOfferForPeer = async (peerId) => {
+      const pc = getOrCreatePeer(peerId);
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await state.callChannel?.send({ type: 'broadcast', event: 'webrtc-offer', payload: { from: state.user.id, to: peerId, offer } });
+    };
+    const acquireLocalMedia = async (isVideo) => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error('Browser tidak mendukung akses mikrofon/kamera. Gunakan HTTPS (GitHub Pages) atau localhost.');
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo });
+      state.localStream = stream;
+      state.callMuted = false;
+      state.callCamOff = false;
+      const lv = $('socialLocalVideo');
+      if (lv) {
+        if (isVideo) { lv.srcObject = stream; lv.classList.remove('hidden'); }
+        else { lv.srcObject = null; lv.classList.add('hidden'); }
+      }
+      if ($('socialCallMuteBtn')) $('socialCallMuteBtn').textContent = '🎤 Mute';
+      if ($('socialCallCamBtn')) $('socialCallCamBtn').textContent = '📹 Matikan Kamera';
+      return stream;
+    };
+    const startWebRtcCall = async (isVideo) => {
+      if (!sb || !state.user || !state.activeRoom) return;
+      state.callType = isVideo ? 'video' : 'audio';
+      state.callActive = true;
+      openCallOverlay(roomTitle(state.activeRoom), 'Meminta izin mikrofon/kamera...', false, isVideo);
+      try {
+        await acquireLocalMedia(isVideo);
+        if ($('socialCallStatus')) $('socialCallStatus').textContent = 'Memanggil...';
+        ensureCallChannel(state.activeRoom.id);
+        const memRes = await sb.from('chat_members').select('user_id').eq('room_id', state.activeRoom.id).neq('user_id', state.user.id);
+        const targets = (memRes.data || []).map((m) => m.user_id);
+        const myName = state.myProfile?.display_name || state.myProfile?.username || 'Teman';
+        for (const tid of targets) {
+          const ringCh = sb.channel(`studycode-ring-${tid}`, { config: { broadcast: { self: false } } });
+          ringCh.subscribe((st) => {
+            if (st === 'SUBSCRIBED') {
+              void ringCh.send({ type: 'broadcast', event: 'call-invite', payload: { roomId: state.activeRoom.id, from: state.user.id, fromName: myName, callType: state.callType, roomName: roomTitle(state.activeRoom) } });
+              setTimeout(() => { try { sb.removeChannel(ringCh); } catch {} }, 1500);
+            }
+          });
+        }
+      } catch (err) {
+        const msg = err?.name === 'NotAllowedError'
+          ? 'Izin mikrofon/kamera ditolak. Aktifkan izin di pengaturan browser lalu coba lagi.'
+          : (err?.message || 'Gagal memulai panggilan.');
+        showCallError(msg);
+      }
+    };
+    const handleIncomingCall = (payload) => {
+      state.pendingOffer = payload;
+      const isVideo = payload.callType === 'video';
+      openCallOverlay(`${payload.fromName || 'Teman'} (${payload.roomName || 'Chat'})`, isVideo ? 'Video Call Masuk...' : 'Panggilan Suara Masuk...', true, isVideo);
+    };
+    const endWebRtcCall = (notifyPeer = true) => {
+      if (notifyPeer && state.callChannel && state.user) {
+        try { void state.callChannel.send({ type: 'broadcast', event: 'call-hangup', payload: { from: state.user.id } }); } catch {}
+      }
+      if (state.callTimer) { clearInterval(state.callTimer); state.callTimer = null; }
+      $('socialCallTimer')?.classList.add('hidden');
+      if (state.localStream) {
+        state.localStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+        state.localStream = null;
+      }
+      Object.values(state.peers).forEach((pc) => { try { pc.close(); } catch {} });
+      state.peers = {};
+      if (state.callChannel && sb) { try { sb.removeChannel(state.callChannel); } catch {} state.callChannel = null; }
+      state.callActive = false;
+      state.callRoomId = null;
+      state.pendingOffer = null;
+      const lv = $('socialLocalVideo');
+      if (lv) { lv.srcObject = null; lv.classList.add('hidden'); }
+      const rv = $('socialRemoteVideos');
+      if (rv) {
+        rv.querySelectorAll('[id^="remote-wrap-"]').forEach((n) => n.remove());
+      }
+      $('socialCallAudioPlaceholder')?.classList.remove('hidden');
+      const m = $('socialCallModal');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    };
+
     const bindEvents = () => {
       $('socialErrorClose')?.addEventListener('click', () => showError(''));
       $('socialRefreshBtn')?.addEventListener('click', () => void loadSocialData(false));
       $('socialReplyCancelBtn')?.addEventListener('click', () => { state.replyTo = null; renderReplyBar(); });
+
+      // Pinned bar jump & unpin
+      $('socialPinnedJumpBtn')?.addEventListener('click', () => {
+        const pid = $('socialPinnedBar')?.dataset.pinId;
+        if (!pid) return;
+        const el = document.getElementById(`social-msg-${pid}`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      $('socialUnpinBtn')?.addEventListener('click', async () => {
+        const pid = $('socialPinnedBar')?.dataset.pinId;
+        if (!pid || !sb) return;
+        try {
+          const { data, error } = await sb.rpc('toggle_pin_message', { p_message_id: pid });
+          if (error) throw error;
+          const idx = state.messages.findIndex((m) => m.id === pid);
+          if (idx !== -1 && data) state.messages[idx] = data;
+          renderMessages(false);
+        } catch (err) { showError(err?.message || 'Gagal melepas sematan.'); }
+      });
+
+      // Audio / Video Call controls
+      $('socialAudioCallBtn')?.addEventListener('click', () => void startWebRtcCall(false));
+      $('socialVideoCallBtn')?.addEventListener('click', () => void startWebRtcCall(true));
+      $('socialCallEndBtn')?.addEventListener('click', () => endWebRtcCall(true));
+      $('socialCallRejectBtn')?.addEventListener('click', () => {
+        if (state.pendingOffer?.roomId && sb) {
+          const ch = sb.channel(`studycode-call-${state.pendingOffer.roomId}`);
+          ch.subscribe((st) => {
+            if (st === 'SUBSCRIBED') {
+              void ch.send({ type: 'broadcast', event: 'call-reject', payload: { from: state.user?.id, name: state.myProfile?.display_name || 'Teman' } });
+              setTimeout(() => { try { sb.removeChannel(ch); } catch {} }, 1000);
+            }
+          });
+        }
+        endWebRtcCall(false);
+      });
+      $('socialCallAcceptBtn')?.addEventListener('click', async () => {
+        const offerInfo = state.pendingOffer;
+        if (!offerInfo || !sb || !state.user) return;
+        const isVideo = offerInfo.callType === 'video';
+        state.callActive = true;
+        state.callType = offerInfo.callType || 'audio';
+        $('socialIncomingCallBtns')?.classList.add('hidden');
+        $('socialIncomingCallBtns')?.classList.remove('flex');
+        $('socialActiveCallBtns')?.classList.remove('hidden');
+        if ($('socialCallStatus')) $('socialCallStatus').textContent = 'Menghubungkan...';
+        try {
+          await acquireLocalMedia(isVideo);
+          const ch = ensureCallChannel(offerInfo.roomId);
+          setTimeout(() => {
+            void ch.send({ type: 'broadcast', event: 'call-accept', payload: { from: state.user.id } });
+          }, 400);
+        } catch (err) {
+          showCallError(err?.name === 'NotAllowedError' ? 'Izin mikrofon/kamera ditolak.' : (err?.message || 'Gagal menjawab panggilan.'));
+        }
+      });
+      $('socialCallMuteBtn')?.addEventListener('click', () => {
+        if (!state.localStream) return;
+        state.callMuted = !state.callMuted;
+        state.localStream.getAudioTracks().forEach((t) => { t.enabled = !state.callMuted; });
+        $('socialCallMuteBtn').textContent = state.callMuted ? '🔇 Unmute' : '🎤 Mute';
+      });
+      $('socialCallCamBtn')?.addEventListener('click', () => {
+        if (!state.localStream) return;
+        state.callCamOff = !state.callCamOff;
+        state.localStream.getVideoTracks().forEach((t) => { t.enabled = !state.callCamOff; });
+        $('socialCallCamBtn').textContent = state.callCamOff ? '📷 Nyalakan Kamera' : '📹 Matikan Kamera';
+      });
+
+      // Poll modal
+      $('socialPollOpenBtn')?.addEventListener('click', () => {
+        if (!state.activeRoom) return;
+        $('socialPollModal')?.classList.remove('hidden');
+        $('socialPollModal')?.classList.add('grid');
+      });
+      $('socialPollCloseBtn')?.addEventListener('click', () => {
+        $('socialPollModal')?.classList.add('hidden');
+        $('socialPollModal')?.classList.remove('grid');
+      });
+      $('socialPollAddOptBtn')?.addEventListener('click', () => {
+        const wrap = $('socialPollOptionsWrap');
+        if (!wrap) return;
+        const count = wrap.querySelectorAll('[data-poll-opt]').length;
+        if (count >= 5) { notify('Maksimal 5 pilihan jawaban.', 'info'); return; }
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.setAttribute('data-poll-opt', '');
+        inp.placeholder = `Opsi ${count + 1}`;
+        inp.className = 'w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500';
+        wrap.appendChild(inp);
+      });
+      $('socialPollForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!sb || !state.user || !state.activeRoom) return;
+        const question = ($('socialPollQuestion')?.value || '').trim();
+        const options = [...document.querySelectorAll('[data-poll-opt]')].map((el) => el.value.trim()).filter(Boolean);
+        if (!question || options.length < 2) { showError('Isi pertanyaan dan minimal 2 pilihan jawaban.'); return; }
+        try {
+          const { data, error } = await sb.from('messages').insert({
+            room_id: state.activeRoom.id,
+            sender_id: state.user.id,
+            content: question,
+            message_type: 'poll',
+            poll_data: { question, options }
+          }).select('*').single();
+          if (error) throw error;
+          if (data && !state.messages.some((m) => m.id === data.id)) { state.messages.push(data); renderMessages(); }
+          $('socialPollForm').reset();
+          $('socialPollModal')?.classList.add('hidden');
+          $('socialPollModal')?.classList.remove('grid');
+          notify('Polling dikirim!', 'success');
+        } catch (err) { showError(err?.message || 'Gagal membuat polling. Pastikan migrasi SQL v3 sudah dijalankan.'); }
+      });
+
+      // Voice Note recording (MediaRecorder API)
+      const stopVoiceUi = () => {
+        if (state.voiceTimer) { clearInterval(state.voiceTimer); state.voiceTimer = null; }
+        $('socialVoiceBar')?.classList.add('hidden');
+        $('socialVoiceBar')?.classList.remove('flex');
+        $('socialComposerRow')?.classList.remove('hidden');
+      };
+      $('socialVoiceBtn')?.addEventListener('click', async () => {
+        if (!state.activeRoom || !sb || !state.user) return;
+        if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+          showError('Perekam suara tidak didukung di browser ini. Gunakan HTTPS/localhost.');
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const mime = ['audio/webm', 'audio/ogg', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
+          const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+          state.mediaRecorder = rec;
+          state.voiceChunks = [];
+          state.voiceSeconds = 0;
+          state.voiceCancelled = false;
+          rec.ondataavailable = (ev) => { if (ev.data?.size) state.voiceChunks.push(ev.data); };
+          rec.onstop = async () => {
+            stream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+            const dur = state.voiceSeconds;
+            stopVoiceUi();
+            if (state.voiceCancelled || !state.voiceChunks.length) return;
+            const blobType = rec.mimeType || 'audio/webm';
+            const ext = blobType.includes('ogg') ? 'ogg' : (blobType.includes('mp4') ? 'm4a' : 'webm');
+            const blob = new Blob(state.voiceChunks, { type: blobType });
+            const file = new File([blob], `voice_${Date.now()}.${ext}`, { type: blobType });
+            state.uploading = true;
+            $('socialUploadBar')?.classList.remove('hidden');
+            if ($('socialUploadText')) $('socialUploadText').textContent = 'Mengunggah pesan suara...';
+            try {
+              const path = `${state.user.id}/${state.activeRoom.id}_${file.name}`;
+              const url = await uploadFileToBucket('chat-attachments', path, file);
+              const { data, error } = await sb.from('messages').insert({
+                room_id: state.activeRoom.id,
+                sender_id: state.user.id,
+                content: 'Pesan suara',
+                message_type: 'voice',
+                attachment_url: url,
+                attachment_name: file.name,
+                attachment_type: 'audio',
+                audio_duration: dur,
+                reply_to_id: state.replyTo?.id || null
+              }).select('*').single();
+              if (error) throw error;
+              state.replyTo = null;
+              renderReplyBar();
+              if (data && !state.messages.some((m) => m.id === data.id)) { state.messages.push(data); renderMessages(); }
+            } catch (err) {
+              showError(err?.message || 'Gagal mengunggah pesan suara.');
+            } finally {
+              state.uploading = false;
+              $('socialUploadBar')?.classList.add('hidden');
+            }
+          };
+          rec.start();
+          $('socialComposerRow')?.classList.add('hidden');
+          $('socialVoiceBar')?.classList.remove('hidden');
+          $('socialVoiceBar')?.classList.add('flex');
+          if ($('socialVoiceTimer')) $('socialVoiceTimer').textContent = '00:00';
+          state.voiceTimer = setInterval(() => {
+            state.voiceSeconds++;
+            if ($('socialVoiceTimer')) $('socialVoiceTimer').textContent = fmtDur(state.voiceSeconds);
+          }, 1000);
+        } catch (err) {
+          showError(err?.name === 'NotAllowedError' ? 'Izin mikrofon ditolak.' : (err?.message || 'Gagal memulai rekaman.'));
+        }
+      });
+      $('socialVoiceCancelBtn')?.addEventListener('click', () => {
+        state.voiceCancelled = true;
+        if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') state.mediaRecorder.stop();
+        else stopVoiceUi();
+      });
+      $('socialVoiceSendBtn')?.addEventListener('click', () => {
+        state.voiceCancelled = false;
+        if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') state.mediaRecorder.stop();
+      });
       $('socialTabFriends')?.addEventListener('click', () => {
         state.leftTab = 'friends';
         $('socialFriendsPane')?.classList.remove('hidden');
@@ -10695,22 +11165,66 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       });
       $('socialGroupForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const val = $('socialGroupInput').value.trim();
-        if (!val || !sb) return;
+        const rawVal = $('socialGroupInput').value.trim();
+        if (!rawVal || !sb || !state.user) return;
+        const submitBtn = $('socialGroupSubmitBtn');
+        if (submitBtn) submitBtn.disabled = true;
+        showError('');
         try {
-          const { data: rpcRoom, error } = state.groupModalMode === 'create'
-            ? await sb.rpc('create_group_room', { p_name: val })
-            : await sb.rpc('join_group_by_code', { p_invite_code: val.toUpperCase() });
-          if (error) throw error;
-          const roomId = typeof rpcRoom === 'string' ? rpcRoom : rpcRoom?.id;
+          if (state.groupModalMode === 'create') {
+            const { data: rpcRoom, error } = await sb.rpc('create_group_room', { p_name: rawVal });
+            if (error) throw error;
+            const roomId = typeof rpcRoom === 'string' ? rpcRoom : rpcRoom?.id;
+            $('socialGroupModal').classList.add('hidden');
+            $('socialGroupModal').classList.remove('grid');
+            notify('Grup belajar dibuat!', 'success');
+            await loadSocialData(true);
+            const room = state.rooms.find((r) => r.id === roomId) || (rpcRoom && typeof rpcRoom === 'object' ? rpcRoom : null);
+            if (room) await openRoom(room);
+            return;
+          }
+
+          const cleanCode = rawVal.replace(/\s+/g, '').toUpperCase();
+          if (!cleanCode) { showError('Masukkan kode undangan yang valid.'); return; }
+
+          const alreadyLocal = state.rooms.find((r) => r.is_group && String(r.invite_code || '').replace(/\s+/g, '').toUpperCase() === cleanCode);
+          if (alreadyLocal) {
+            $('socialGroupModal').classList.add('hidden');
+            $('socialGroupModal').classList.remove('grid');
+            notify(`Kamu sudah tergabung di grup "${alreadyLocal.name}".`, 'info');
+            await openRoom(alreadyLocal);
+            return;
+          }
+
+          let joinedRoom = null;
+          const rpcRes = await sb.rpc('join_group_by_code', { p_invite_code: cleanCode });
+          if (!rpcRes.error && rpcRes.data) {
+            joinedRoom = rpcRes.data;
+          } else {
+            // Fallback direct lookup (case-insensitive) + insert using v3 RLS policies
+            const lookup = await sb.from('chat_rooms').select('*').eq('is_group', true).ilike('invite_code', cleanCode).maybeSingle();
+            if (lookup.error) throw rpcRes.error || lookup.error;
+            if (!lookup.data) {
+              throw new Error(`Grup dengan kode "${cleanCode}" tidak ditemukan. Periksa kembali kode undanganmu.`);
+            }
+            const insMem = await sb.from('chat_members').insert({ room_id: lookup.data.id, user_id: state.user.id });
+            if (insMem.error && insMem.error.code !== '23505') {
+              throw new Error(insMem.error.message || 'Gagal bergabung ke grup (403/RLS). Pastikan migrasi SQL v3 sudah dijalankan.');
+            }
+            joinedRoom = lookup.data;
+          }
+
+          const roomId = typeof joinedRoom === 'string' ? joinedRoom : joinedRoom?.id;
           $('socialGroupModal').classList.add('hidden');
           $('socialGroupModal').classList.remove('grid');
-          notify(state.groupModalMode === 'create' ? 'Grup belajar dibuat!' : 'Berhasil bergabung ke grup!', 'success');
+          notify(`Berhasil bergabung ke "${joinedRoom?.name || 'grup belajar'}"!`, 'success');
           await loadSocialData(true);
-          const room = state.rooms.find((r) => r.id === roomId) || (rpcRoom && typeof rpcRoom === 'object' ? rpcRoom : null);
+          const room = state.rooms.find((r) => r.id === roomId) || (joinedRoom && typeof joinedRoom === 'object' ? joinedRoom : null);
           if (room) await openRoom(room);
         } catch (err) {
           showError(err?.message || 'Gagal memproses grup.');
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
         }
       });
 
@@ -10775,6 +11289,73 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       });
 
       document.addEventListener('click', async (e) => {
+        const pollBtn = e.target.closest('[data-poll-vote]');
+        if (pollBtn && sb && state.user) {
+          try {
+            const msgId = pollBtn.dataset.pollVote;
+            const optIdx = Number(pollBtn.dataset.pollIdx);
+            const { error } = await sb.from('poll_votes').upsert({ message_id: msgId, user_id: state.user.id, option_index: optIdx }, { onConflict: 'message_id,user_id' });
+            if (error) throw error;
+            await fetchRoomExtras();
+            renderMessages(false);
+          } catch (err) { showError(err?.message || 'Gagal mengirim suara polling.'); }
+          return;
+        }
+        const voiceBtn = e.target.closest('[data-voice-play]');
+        if (voiceBtn) {
+          const mid = voiceBtn.dataset.voicePlay;
+          const audio = document.getElementById(`voice-audio-${mid}`);
+          const bar = document.querySelector(`[data-voice-bar="${mid}"]`);
+          const durEl = document.querySelector(`[data-voice-dur="${mid}"]`);
+          if (audio) {
+            if (audio.paused) {
+              document.querySelectorAll('audio[id^="voice-audio-"]').forEach((a) => { if (a !== audio) a.pause(); });
+              void audio.play();
+              voiceBtn.textContent = '⏸';
+              audio.ontimeupdate = () => {
+                if (bar && audio.duration) bar.style.width = `${(audio.currentTime / audio.duration) * 100}%`;
+                if (durEl) durEl.textContent = fmtDur(audio.currentTime);
+              };
+              audio.onended = () => { voiceBtn.textContent = '▶'; if (bar) bar.style.width = '0%'; };
+              audio.onpause = () => { voiceBtn.textContent = '▶'; };
+            } else {
+              audio.pause();
+              voiceBtn.textContent = '▶';
+            }
+          }
+          return;
+        }
+        const reactBtn = e.target.closest('[data-social-react]');
+        if (reactBtn && sb && state.user) {
+          try {
+            const msgId = reactBtn.dataset.socialReact;
+            const emoji = reactBtn.dataset.socialEmoji;
+            const existing = state.reactions.find((r) => r.message_id === msgId && r.user_id === state.user.id && r.emoji === emoji);
+            if (existing) {
+              await sb.from('message_reactions').delete().eq('id', existing.id);
+              state.reactions = state.reactions.filter((r) => r.id !== existing.id);
+            } else {
+              const { data, error } = await sb.from('message_reactions').insert({ message_id: msgId, user_id: state.user.id, emoji }).select('*').single();
+              if (error) throw error;
+              if (data) state.reactions.push(data);
+            }
+            renderMessages(false);
+          } catch (err) { showError(err?.message || 'Gagal memperbarui reaksi.'); }
+          return;
+        }
+        const pinBtn = e.target.closest('[data-social-pin-msg]');
+        if (pinBtn && sb) {
+          try {
+            const mid = pinBtn.dataset.socialPinMsg;
+            const { data, error } = await sb.rpc('toggle_pin_message', { p_message_id: mid });
+            if (error) throw error;
+            const idx = state.messages.findIndex((m) => m.id === mid);
+            if (idx !== -1 && data) state.messages[idx] = data;
+            renderMessages(false);
+            notify(data?.is_pinned ? 'Pesan disematkan!' : 'Sematan dilepas.', 'success');
+          } catch (err) { showError(err?.message || 'Gagal menyematkan pesan.'); }
+          return;
+        }
         const lbBtn = e.target.closest('[data-social-lightbox]');
         if (lbBtn) {
           if (typeof window.openLightbox === 'function') window.openLightbox(lbBtn.dataset.socialLightbox, lbBtn.dataset.socialCaption || '');
@@ -11028,6 +11609,63 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     <pre id="socialSharePreview" class="max-h-28 overflow-auto rounded-xl bg-slate-950 border border-slate-800 p-2.5 font-mono text-[10.5px] text-slate-300 whitespace-pre-wrap break-words"></pre>
     <p class="text-[11px] text-slate-400">Pilih teman atau grup tujuan:</p>
     <div id="socialShareRoomList" class="max-h-56 overflow-y-auto space-y-1.5"></div>
+  </div>
+</div>
+
+<!-- Create Poll Modal -->
+<div id="socialPollModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm place-items-center p-4">
+  <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+    <div class="flex items-center justify-between">
+      <h3 class="text-sm font-bold text-white">📊 Buat Polling di Chat</h3>
+      <button type="button" id="socialPollCloseBtn" class="text-slate-400 hover:text-white text-sm">✕</button>
+    </div>
+    <form id="socialPollForm" class="space-y-2.5">
+      <div>
+        <label class="text-[11px] text-slate-400 block mb-1">Pertanyaan Polling</label>
+        <input id="socialPollQuestion" type="text" required placeholder="mis. Mau belajar topik apa malam ini?" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div id="socialPollOptionsWrap" class="space-y-1.5">
+        <label class="text-[11px] text-slate-400 block">Pilihan Jawaban (2–5 opsi)</label>
+        <input type="text" data-poll-opt required placeholder="Opsi 1" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+        <input type="text" data-poll-opt required placeholder="Opsi 2" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+      </div>
+      <button type="button" id="socialPollAddOptBtn" class="text-[11px] text-indigo-300 hover:text-indigo-200 font-medium">+ Tambah Pilihan (maks 5)</button>
+      <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2.5 rounded-xl transition">Kirim Polling</button>
+    </form>
+  </div>
+</div>
+
+<!-- WebRTC Audio / Video Call Overlay -->
+<div id="socialCallModal" class="hidden fixed inset-0 z-[60] bg-slate-950/92 backdrop-blur-md flex-col items-center justify-between p-4 sm:p-6">
+  <div class="w-full max-w-4xl flex items-center justify-between gap-3">
+    <div class="min-w-0">
+      <p id="socialCallPeerName" class="text-base sm:text-lg font-bold text-white truncate">Panggilan StudyCode</p>
+      <p id="socialCallStatus" class="text-xs text-indigo-300">Menghubungkan...</p>
+    </div>
+    <span id="socialCallTimer" class="hidden font-mono text-xs px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">00:00</span>
+  </div>
+
+  <div class="flex-1 w-full max-w-4xl my-4 relative flex items-center justify-center">
+    <div id="socialRemoteVideos" class="w-full h-full min-h-[260px] grid gap-3 place-items-center grid-cols-1">
+      <div id="socialCallAudioPlaceholder" class="text-center space-y-2">
+        <div class="w-24 h-24 rounded-3xl bg-indigo-600/30 border border-indigo-400/40 mx-auto grid place-items-center text-4xl">📞</div>
+        <p class="text-xs text-slate-400">Menunggu peserta bergabung...</p>
+      </div>
+    </div>
+    <video id="socialLocalVideo" autoplay muted playsinline class="hidden absolute bottom-3 right-3 w-28 sm:w-40 aspect-video object-cover rounded-xl border-2 border-indigo-400/70 shadow-2xl bg-slate-900"></video>
+  </div>
+
+  <div id="socialCallError" class="hidden mb-2 text-xs text-rose-300 bg-rose-950/70 border border-rose-500/40 px-3.5 py-2 rounded-xl max-w-lg text-center"></div>
+
+  <div id="socialIncomingCallBtns" class="hidden items-center gap-4">
+    <button type="button" id="socialCallRejectBtn" class="px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold shadow-lg transition">✕ Tolak</button>
+    <button type="button" id="socialCallAcceptBtn" class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-lg transition">✓ Terima</button>
+  </div>
+
+  <div id="socialActiveCallBtns" class="flex items-center gap-3 flex-wrap justify-center">
+    <button type="button" id="socialCallMuteBtn" class="px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold transition">🎤 Mute</button>
+    <button type="button" id="socialCallCamBtn" class="hidden px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold transition">📹 Matikan Kamera</button>
+    <button type="button" id="socialCallEndBtn" class="px-5 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-lg transition">📵 Akhiri Panggilan</button>
   </div>
 </div>
 </body>

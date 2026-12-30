@@ -162,6 +162,9 @@ class SocialMessage {
     this.attachmentType,
     this.isRead = false,
     this.replyToId,
+    this.pollData,
+    this.isPinned = false,
+    this.audioDuration,
     required this.createdAt,
   });
 
@@ -169,16 +172,21 @@ class SocialMessage {
   final String roomId;
   final String senderId;
   final String content;
-  final String messageType; // 'text', 'code', 'progress'
+  final String messageType; // 'text', 'code', 'progress', 'poll', 'voice'
   final String? attachmentUrl;
   final String? attachmentName;
-  final String? attachmentType; // 'image', 'file', 'code'
+  final String? attachmentType; // 'image', 'file', 'code', 'audio'
   bool isRead;
   final String? replyToId;
+  final Map<String, dynamic>? pollData;
+  bool isPinned;
+  final int? audioDuration;
   final String createdAt;
 
   bool get isCode => messageType == 'code';
   bool get isProgress => messageType == 'progress';
+  bool get isPoll => messageType == 'poll' && pollData != null;
+  bool get isVoice => messageType == 'voice' || attachmentType == 'audio';
   bool get hasAttachment =>
       attachmentUrl != null && attachmentUrl!.trim().isNotEmpty;
   bool get isImageAttachment => hasAttachment && attachmentType == 'image';
@@ -204,7 +212,59 @@ class SocialMessage {
         attachmentType: json['attachment_type']?.toString(),
         isRead: json['is_read'] == true,
         replyToId: json['reply_to_id']?.toString(),
+        pollData: json['poll_data'] is Map
+            ? Map<String, dynamic>.from(json['poll_data'] as Map)
+            : null,
+        isPinned: json['is_pinned'] == true,
+        audioDuration: json['audio_duration'] is num
+            ? (json['audio_duration'] as num).toInt()
+            : int.tryParse((json['audio_duration'] ?? '').toString()),
         createdAt: (json['created_at'] ?? '').toString(),
+      );
+}
+
+class PollVote {
+  PollVote({
+    required this.id,
+    required this.messageId,
+    required this.userId,
+    required this.optionIndex,
+  });
+
+  final String id;
+  final String messageId;
+  final String userId;
+  final int optionIndex;
+
+  factory PollVote.fromJson(Map<String, dynamic> json) => PollVote(
+        id: (json['id'] ?? '').toString(),
+        messageId: (json['message_id'] ?? '').toString(),
+        userId: (json['user_id'] ?? '').toString(),
+        optionIndex: (json['option_index'] is num)
+            ? (json['option_index'] as num).toInt()
+            : int.tryParse((json['option_index'] ?? '0').toString()) ?? 0,
+      );
+}
+
+class MessageReaction {
+  MessageReaction({
+    required this.id,
+    required this.messageId,
+    required this.userId,
+    required this.emoji,
+  });
+
+  final String id;
+  final String messageId;
+  final String userId;
+  final String emoji;
+
+  factory MessageReaction.fromJson(Map<String, dynamic> json) =>
+      MessageReaction(
+        id: (json['id'] ?? '').toString(),
+        messageId: (json['message_id'] ?? '').toString(),
+        userId: (json['user_id'] ?? '').toString(),
+        emoji: (json['emoji'] ?? '').toString(),
       );
 }
 

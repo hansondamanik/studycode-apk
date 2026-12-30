@@ -69,7 +69,7 @@ class _BannerData {
   final String payload;
 }
 
-class _StudyShellState extends State<StudyShell> {
+class _StudyShellState extends State<StudyShell> with WidgetsBindingObserver {
   int _selectedTab = 0;
   _BannerData? _banner;
   Timer? _bannerTimer;
@@ -77,14 +77,33 @@ class _StudyShellState extends State<StudyShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.controller.onInAppNotification = _showInAppBanner;
     unawaited(
       NotificationService.instance.initialize(onTap: _handleNotificationTap),
     );
+    if (widget.controller.isSignedIn) {
+      unawaited(_ensureSession());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.controller.isSignedIn) {
+      unawaited(_ensureSession());
+    }
+  }
+
+  Future<void> _ensureSession() async {
+    final session = await widget.controller.ensureFreshSession();
+    if (session == null && widget.controller.isSignedIn) {
+      await widget.controller.handleSessionExpired();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _bannerTimer?.cancel();
     if (widget.controller.onInAppNotification == _showInAppBanner) {
       widget.controller.onInAppNotification = null;
@@ -103,6 +122,9 @@ class _StudyShellState extends State<StudyShell> {
         break;
       case 'chat':
         _selectTab(3);
+        break;
+      case 'menu':
+        _selectTab(4);
         break;
       case 'countdown':
         _openTools();

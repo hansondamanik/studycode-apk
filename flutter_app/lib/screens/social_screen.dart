@@ -79,7 +79,8 @@ class SocialScreen extends StatefulWidget {
   State<SocialScreen> createState() => _SocialScreenState();
 }
 
-class _SocialScreenState extends State<SocialScreen> {
+class _SocialScreenState extends State<SocialScreen>
+    with WidgetsBindingObserver {
   final _searchCtrl = TextEditingController();
   final _scrollController = ScrollController();
 
@@ -87,6 +88,8 @@ class _SocialScreenState extends State<SocialScreen> {
   bool _loading = false;
   bool _searching = false;
   String? _error;
+  String? _lastKnownUserId;
+  bool _sessionExpiredNotice = false;
 
   UserProfile? _myProfile;
   List<Friendship> _friendships = [];
@@ -105,23 +108,103 @@ class _SocialScreenState extends State<SocialScreen> {
   @override
   void initState() {
     super.initState();
-    if (_session != null) {
-      unawaited(_loadAll());
-      unawaited(_sharedSocialService.touchLastSeen(_session!));
-      unawaited(_startRingListener(_session!));
-      _pollTimer = Timer.periodic(
-        const Duration(seconds: 10),
-        (_) => _loadAll(silent: true),
-      );
-      _heartbeatTimer = Timer.periodic(
-        const Duration(seconds: 60),
-        (_) {
-          if (_session != null) {
-            unawaited(_sharedSocialService.touchLastSeen(_session!));
-          }
-        },
-      );
+    WidgetsBinding.instance.addObserver(this);
+    _bindSocialAuth();
+    widget.controller.addListener(_onControllerChanged);
+    final initial = _session;
+    _lastKnownUserId = initial?.userId;
+    if (initial != null) {
+      _startBackgroundLoops(initial);
+      unawaited(_bootstrapAfterResume());
     }
+  }
+
+  void _bindSocialAuth() {
+    _sharedSocialService.configureAuth(
+      sessionProvider: widget.controller.ensureFreshSession,
+      onSessionExpired: () async {
+        if (mounted) {
+          setState(() => _sessionExpiredNotice = true);
+        }
+        await widget.controller.handleSessionExpired();
+      },
+    );
+  }
+
+  void _startBackgroundLoops(AuthSession session) {
+    _pollTimer?.cancel();
+    _heartbeatTimer?.cancel();
+    unawaited(_sharedSocialService.touchLastSeen(session));
+    unawaited(_startRingListener(session));
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _loadAll(silent: true),
+    );
+    _heartbeatTimer = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) {
+        final s = _session;
+        if (s != null) {
+          unawaited(_sharedSocialService.touchLastSeen(s));
+        }
+      },
+    );
+  }
+
+  void _stopBackgroundLoops() {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = null;
+    if (_ringSignal != null) {
+      unawaited(_ringSignal!.dispose());
+      _ringSignal = null;
+    }
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    final current = _session;
+    if (current == null && _lastKnownUserId != null) {
+      _lastKnownUserId = null;
+      _stopBackgroundLoops();
+      setState(() {
+        _myProfile = null;
+        _friendships = [];
+        _rooms = [];
+        _unreadByRoom = {};
+        _notifications = [];
+        _profiles = {};
+        _searchResults = [];
+        _loading = false;
+        _error = null;
+        if (widget.controller.syncMessage.toLowerCase().contains('berakhir')) {
+          _sessionExpiredNotice = true;
+        }
+      });
+    } else if (current != null && _lastKnownUserId == null) {
+      _lastKnownUserId = current.userId;
+      _sessionExpiredNotice = false;
+      _startBackgroundLoops(current);
+      unawaited(_bootstrapAfterResume());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _session != null) {
+      unawaited(_bootstrapAfterResume());
+    }
+  }
+
+  Future<void> _bootstrapAfterResume() async {
+    final fresh = await widget.controller.ensureFreshSession();
+    if (fresh == null) {
+      await widget.controller.handleSessionExpired();
+      return;
+    }
+    if (!mounted) return;
+    await _loadAll(silent: _myProfile != null);
   }
 
   Future<void> _startRingListener(AuthSession session) async {
@@ -133,6 +216,7 @@ class _SocialScreenState extends State<SocialScreen> {
         if (event != 'call-invite' || !mounted || _inCallScreen) return;
         final roomId = (payload['roomId'] ?? '').toString();
         if (roomId.isEmpty) return;
+        final activeSession = _session ?? session;
         final room = _rooms.where((r) => r.id == roomId).firstOrNull ??
             ChatRoom(
               id: roomId,
@@ -147,7 +231,7 @@ class _SocialScreenState extends State<SocialScreen> {
               .push(
                 MaterialPageRoute<void>(
                   builder: (_) => SocialCallPage(
-                    session: session,
+                    session: activeSession,
                     room: room,
                     isVideo: payload['callType'] == 'video',
                     targetUserIds: const [],
@@ -166,12 +250,9 @@ class _SocialScreenState extends State<SocialScreen> {
 
   @override
   void dispose() {
-    _pollTimer?.cancel();
-    _heartbeatTimer?.cancel();
-    if (_ringSignal != null) {
-      unawaited(_ringSignal!.dispose());
-      _ringSignal = null;
-    }
+    WidgetsBinding.instance.removeObserver(this);
+    widget.controller.removeListener(_onControllerChanged);
+    _stopBackgroundLoops();
     _searchCtrl.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -205,7 +286,9 @@ class _SocialScreenState extends State<SocialScreen> {
           await _sharedSocialService.getProfilesByIds(session, otherIds);
       profileMap[me.id] = me;
 
-      if (!mounted) return;
+      if (!mounted || widget.controller.session?.userId != session.userId) {
+        return;
+      }
       setState(() {
         _myProfile = me;
         _friendships = friendships;
@@ -216,11 +299,24 @@ class _SocialScreenState extends State<SocialScreen> {
         _loading = false;
         _error = null;
       });
-    } catch (e) {
+    } on SocialAuthExpiredException {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        if (!silent) _error = e.toString();
+        _error = null;
+        _sessionExpiredNotice = true;
+      });
+      await widget.controller.handleSessionExpired();
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e.toString();
+      if (msg.toLowerCase().contains('jwt expired')) {
+        await widget.controller.handleSessionExpired();
+        return;
+      }
+      setState(() {
+        _loading = false;
+        if (!silent) _error = msg;
       });
     }
   }
@@ -297,6 +393,7 @@ class _SocialScreenState extends State<SocialScreen> {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => _SocialRoomPage(
+            controller: widget.controller,
             session: session,
             room: room,
             myProfile: _myProfile,
@@ -315,6 +412,7 @@ class _SocialScreenState extends State<SocialScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => _SocialRoomPage(
+          controller: widget.controller,
           session: session,
           room: room,
           myProfile: _myProfile,
@@ -711,11 +809,18 @@ class _SocialScreenState extends State<SocialScreen> {
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Masuk ke akun Supabase terlebih dahulu untuk menambah teman, membuat grup belajar, dan berbagi kode/progres secara real-time.',
+                  Text(
+                    _sessionExpiredNotice
+                        ? 'Sesi login telah berakhir, silakan masuk kembali untuk melihat daftar teman, grup, dan notifikasi terbarumu.'
+                        : 'Masuk ke akun Supabase terlebih dahulu untuk menambah teman, membuat grup belajar, dan berbagi kode/progres secara real-time.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        color: AppColors.muted, fontSize: 12, height: 1.5),
+                      color: _sessionExpiredNotice
+                          ? AppColors.amber
+                          : AppColors.muted,
+                      fontSize: 12,
+                      height: 1.5,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   MagneticButton(
@@ -1660,11 +1765,13 @@ class _AvatarBubble extends StatelessWidget {
 
 class _SocialRoomPage extends StatefulWidget {
   const _SocialRoomPage({
+    required this.controller,
     required this.session,
     required this.room,
     this.myProfile,
   });
 
+  final StudyController controller;
   final AuthSession session;
   final ChatRoom room;
   final UserProfile? myProfile;
@@ -1690,6 +1797,7 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
   bool _loading = true;
   bool _sending = false;
   bool _uploading = false;
+  bool _sessionExpiryHandled = false;
   String? _error;
   String _composeType = 'text'; // 'text' | 'code'
   SocialMessage? _replyTo;
@@ -1891,13 +1999,27 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
       unawaited(_fetchExtras(list));
       if (_room.isGroup) unawaited(_fetchRoomMeta());
       if (list.length > prevLen) _scrollToBottom();
+    } on SocialAuthExpiredException {
+      await _leaveAfterSessionExpiry();
     } catch (e) {
       if (!mounted) return;
+      final msg = e.toString();
+      if (msg.toLowerCase().contains('jwt expired')) {
+        await _leaveAfterSessionExpiry();
+        return;
+      }
       setState(() {
         _loading = false;
-        if (!silent) _error = e.toString();
+        if (!silent) _error = msg;
       });
     }
+  }
+
+  Future<void> _leaveAfterSessionExpiry() async {
+    if (!mounted || _sessionExpiryHandled) return;
+    _sessionExpiryHandled = true;
+    await widget.controller.handleSessionExpired();
+    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _send() async {
@@ -3320,15 +3442,25 @@ Future<void> showShareToSocialSheet(
   required String content,
   required String messageType,
 }) async {
-  final session = controller.session;
+  final session = await controller.ensureFreshSession();
   if (session == null) {
+    if (controller.session != null) {
+      await controller.handleSessionExpired();
+    }
+    if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Masuk akun Supabase di Menu untuk berbagi ke teman.'),
+        content: Text(
+          'Sesi login telah berakhir atau belum masuk. Silakan login di Menu.',
+        ),
       ),
     );
     return;
   }
+  _sharedSocialService.configureAuth(
+    sessionProvider: controller.ensureFreshSession,
+    onSessionExpired: controller.handleSessionExpired,
+  );
 
   List<ChatRoom> rooms = [];
   String? loadError;
@@ -3438,4 +3570,700 @@ Future<void> showShareToSocialSheet(
       );
     },
   );
+}
+
+class _GroupInfoSheet extends StatefulWidget {
+  const _GroupInfoSheet({
+    required this.session,
+    required this.room,
+    required this.initialMembers,
+    required this.onRoomUpdated,
+    required this.onMembersUpdated,
+  });
+
+  final AuthSession session;
+  final ChatRoom room;
+  final List<GroupMember> initialMembers;
+  final ValueChanged<ChatRoom> onRoomUpdated;
+  final ValueChanged<List<GroupMember>> onMembersUpdated;
+
+  @override
+  State<_GroupInfoSheet> createState() => _GroupInfoSheetState();
+}
+
+class _GroupInfoSheetState extends State<_GroupInfoSheet> {
+  late ChatRoom _room;
+  late List<GroupMember> _members;
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _descCtrl;
+  String? _pendingAvatarUrl;
+  bool _uploadingIcon = false;
+  bool _busy = false;
+  String? _error;
+
+  bool get _isAdmin {
+    if (_room.createdBy == widget.session.userId) return true;
+    final me =
+        _members.where((m) => m.userId == widget.session.userId).firstOrNull;
+    return me?.isAdmin == true;
+  }
+
+  bool get _canEditInfo => _isAdmin || !_room.onlyAdminsEdit;
+
+  @override
+  void initState() {
+    super.initState();
+    _room = widget.room;
+    _members = List<GroupMember>.from(widget.initialMembers);
+    _nameCtrl = TextEditingController(text: _room.name);
+    _descCtrl = TextEditingController(text: _room.description);
+    unawaited(_refresh());
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _descCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final fresh =
+          await _sharedSocialService.fetchRoomById(widget.session, _room.id);
+      final members = await _sharedSocialService.fetchRoomMembers(
+        widget.session,
+        _room.id,
+        creatorId: fresh?.createdBy ?? _room.createdBy,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (fresh != null) {
+          _room = fresh;
+          widget.onRoomUpdated(fresh);
+        }
+        _members = members;
+        widget.onMembersUpdated(members);
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  Future<void> _pickIcon() async {
+    try {
+      final picked = await FilePicker.pickFiles(type: FileType.image);
+      if (picked.isEmpty) return;
+      final file = picked.first;
+      final ext = (file.extension ?? '').toLowerCase();
+      final mime = _avatarMimeByExt[ext];
+      if (mime == null) {
+        setState(() => _error = 'Format ikon grup harus JPG, PNG, atau WebP.');
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.length > _maxAvatarBytes) {
+        setState(() => _error = 'Ukuran ikon grup maksimal 2 MB.');
+        return;
+      }
+      setState(() {
+        _uploadingIcon = true;
+        _error = null;
+      });
+      final path =
+          '${widget.session.userId}/group_${_room.id}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      final url = await _sharedSocialService.uploadStorageFile(
+        widget.session,
+        bucket: 'avatars',
+        path: path,
+        bytes: bytes,
+        contentType: mime,
+      );
+      if (!mounted) return;
+      setState(() {
+        _pendingAvatarUrl = url;
+        _uploadingIcon = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _uploadingIcon = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  Future<void> _saveInfo() async {
+    if (_nameCtrl.text.trim().length < 2) {
+      setState(() => _error = 'Nama grup minimal 2 karakter.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final updated = await _sharedSocialService.updateGroupSettings(
+        widget.session,
+        roomId: _room.id,
+        name: _nameCtrl.text.trim(),
+        description: _descCtrl.text.trim(),
+        avatarUrl: _pendingAvatarUrl,
+      );
+      if (!mounted) return;
+      setState(() {
+        _room = updated;
+        _pendingAvatarUrl = null;
+        _busy = false;
+      });
+      widget.onRoomUpdated(updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Info grup diperbarui!')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  Future<void> _toggleSetting({
+    bool? onlyAdminsSend,
+    bool? onlyAdminsEdit,
+  }) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final updated = await _sharedSocialService.updateGroupSettings(
+        widget.session,
+        roomId: _room.id,
+        onlyAdminsSend: onlyAdminsSend,
+        onlyAdminsEdit: onlyAdminsEdit,
+      );
+      if (!mounted) return;
+      setState(() {
+        _room = updated;
+        _busy = false;
+      });
+      widget.onRoomUpdated(updated);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  Future<void> _resetInvite() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reset Kode Undangan?'),
+        content: const Text('Kode lama tidak akan berlaku lagi.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final updated = await _sharedSocialService.resetGroupInviteCode(
+        widget.session,
+        _room.id,
+      );
+      if (!mounted) return;
+      setState(() => _room = updated);
+      widget.onRoomUpdated(updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Kode baru: ${updated.inviteCode ?? '-'}')),
+      );
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  Future<void> _setRole(GroupMember m, String role) async {
+    try {
+      await _sharedSocialService.setGroupMemberRole(
+        widget.session,
+        roomId: _room.id,
+        targetUserId: m.userId,
+        role: role,
+      );
+      await _refresh();
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  Future<void> _kick(GroupMember m) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Keluarkan Anggota?'),
+        content: Text(
+          'Keluarkan ${m.profile?.effectiveName ?? 'anggota ini'} dari grup?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.rose),
+            child: const Text('Keluarkan'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _sharedSocialService.kickGroupMember(
+        widget.session,
+        roomId: _room.id,
+        targetUserId: m.userId,
+      );
+      await _refresh();
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  Future<void> _leave() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Keluar dari Grup?'),
+        content: Text('Yakin ingin keluar dari "${_room.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.rose),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _sharedSocialService.leaveGroup(widget.session, _room.id);
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final previewUrl = _pendingAvatarUrl ?? _room.avatarUrl;
+    final sorted = List<GroupMember>.from(_members)
+      ..sort((a, b) {
+        if (a.userId == _room.createdBy) return -1;
+        if (b.userId == _room.createdBy) return 1;
+        if (a.isAdmin && !b.isAdmin) return -1;
+        if (b.isAdmin && !a.isAdmin) return 1;
+        return 0;
+      });
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+      ),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        14,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 20,
+      ),
+      decoration: BoxDecoration(
+        color: dark ? AppColors.surface : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Info & Pengaturan Grup',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        Text(
+                          '${sorted.length} Anggota',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: AppColors.rose, fontSize: 11.5),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: AppColors.indigo.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: previewUrl != null && previewUrl.isNotEmpty
+                        ? Image.network(previewUrl, fit: BoxFit.cover)
+                        : const Icon(
+                            Icons.groups_rounded,
+                            color: AppColors.indigo,
+                            size: 30,
+                          ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _room.name,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _room.description.isNotEmpty
+                              ? _room.description
+                              : 'Belum ada deskripsi grup.',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                        if (_canEditInfo) ...[
+                          const SizedBox(height: 6),
+                          TextButton.icon(
+                            onPressed: _uploadingIcon ? null : _pickIcon,
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            icon: _uploadingIcon
+                                ? const SizedBox(
+                                    width: 12,
+                                    height: 12,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.photo_camera_outlined,
+                                    size: 15),
+                            label: Text(
+                              _uploadingIcon
+                                  ? 'Mengunggah...'
+                                  : 'Ganti Ikon (≤ 2 MB)',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (_canEditInfo) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Nama Grup'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _descCtrl,
+                  maxLines: 2,
+                  decoration:
+                      const InputDecoration(labelText: 'Deskripsi Grup'),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _busy ? null : _saveInfo,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.indigo,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text('Simpan Info Grup'),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              AppCard(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'KODE UNDANGAN',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              color: AppColors.muted,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _room.inviteCode ?? '-',
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.indigo,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Salin kode',
+                      onPressed: _room.inviteCode == null
+                          ? null
+                          : () {
+                              Clipboard.setData(
+                                ClipboardData(text: _room.inviteCode!),
+                              );
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Kode undangan disalin!'),
+                                ),
+                              );
+                            },
+                      icon: const Icon(Icons.copy_rounded, size: 19),
+                    ),
+                    if (_isAdmin)
+                      IconButton(
+                        tooltip: 'Reset kode undangan',
+                        onPressed: _resetInvite,
+                        icon: const Icon(Icons.refresh_rounded,
+                            color: AppColors.amber, size: 20),
+                      ),
+                  ],
+                ),
+              ),
+              if (_isAdmin) ...[
+                const SizedBox(height: 14),
+                const Text(
+                  'PENGATURAN GRUP (ADMIN)',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppColors.amber,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Hanya Admin yang mengirim pesan',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: const Text(
+                    'Member biasa hanya bisa membaca chat.',
+                    style: TextStyle(fontSize: 11, color: AppColors.muted),
+                  ),
+                  value: _room.onlyAdminsSend,
+                  onChanged: _busy
+                      ? null
+                      : (v) => _toggleSetting(onlyAdminsSend: v),
+                ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Hanya Admin yang mengedit info grup',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: const Text(
+                    'Batasi perubahan nama, deskripsi, dan ikon.',
+                    style: TextStyle(fontSize: 11, color: AppColors.muted),
+                  ),
+                  value: _room.onlyAdminsEdit,
+                  onChanged: _busy
+                      ? null
+                      : (v) => _toggleSetting(onlyAdminsEdit: v),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Text(
+                'DAFTAR ANGGOTA (${sorted.length})',
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: AppColors.muted,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ...sorted.map((m) {
+                final p = m.profile ??
+                    UserProfile(
+                      id: m.userId,
+                      username: 'pelajar',
+                      displayName: 'Anggota',
+                    );
+                final isCreator = m.userId == _room.createdBy;
+                final isMe = m.userId == widget.session.userId;
+                final canManage = _isAdmin && !isMe && !isCreator;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: AppCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        _AvatarBubble(profile: p, radius: 18),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    p.effectiveName,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  if (isCreator)
+                                    const TinyTag(
+                                      label: 'Pembuat',
+                                      color: AppColors.amber,
+                                    )
+                                  else if (m.isAdmin)
+                                    const TinyTag(
+                                      label: 'Admin',
+                                      color: AppColors.mint,
+                                    ),
+                                  if (isMe)
+                                    const Text(
+                                      '(Kamu)',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        color: AppColors.muted,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              Text(
+                                '@${p.username}',
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (canManage)
+                          PopupMenuButton<String>(
+                            onSelected: (val) {
+                              if (val == 'promote') _setRole(m, 'admin');
+                              if (val == 'demote') _setRole(m, 'member');
+                              if (val == 'kick') _kick(m);
+                            },
+                            itemBuilder: (_) => [
+                              if (!m.isAdmin)
+                                const PopupMenuItem(
+                                  value: 'promote',
+                                  child: Text('Jadikan Admin'),
+                                )
+                              else
+                                const PopupMenuItem(
+                                  value: 'demote',
+                                  child: Text('Berhentikan sebagai Admin'),
+                                ),
+                              const PopupMenuItem(
+                                value: 'kick',
+                                child: Text(
+                                  'Keluarkan dari Grup',
+                                  style: TextStyle(color: AppColors.rose),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _leave,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.rose,
+                    side: BorderSide(
+                      color: AppColors.rose.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  icon: const Icon(Icons.logout_rounded, size: 17),
+                  label: const Text('Keluar dari Grup'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

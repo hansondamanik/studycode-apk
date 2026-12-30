@@ -726,5 +726,30 @@ void main() {
     });
     expect(voiceMsg.isVoice, isTrue);
     expect(voiceMsg.audioDuration, 18);
+
+    final v4Room = ChatRoom.fromJson({
+      'id': 'r4',
+      'name': 'Grup UTS',
+      'description': 'Diskusi algoritma',
+      'avatar_url': 'https://example.com/group.png',
+      'only_admins_send': true,
+      'only_admins_edit': true,
+      'is_group': true,
+      'invite_code': 'ZZ99AA',
+      'created_by': 'u1',
+      'created_at': '2026-12-30T05:00:00Z',
+    });
+    expect(v4Room.hasAvatar, isTrue);
+    expect(v4Room.onlyAdminsSend, isTrue);
+    expect(v4Room.onlyAdminsEdit, isTrue);
+    expect(v4Room.description, 'Diskusi algoritma');
+
+    final memberAdmin = GroupMember.fromJson({
+      'room_id': 'r4',
+      'user_id': 'u1',
+      'role': 'admin',
+      'joined_at': '2026-12-30T05:00:00Z',
+    });
+    expect(memberAdmin.isAdmin, isTrue);
   });
 }

@@ -15,10 +15,72 @@ class SocialException implements Exception {
   String toString() => message;
 }
 
+class SocialAuthExpiredException extends SocialException {
+  SocialAuthExpiredException([
+    super.message = 'Sesi login telah berakhir, silakan masuk kembali.',
+  ]);
+}
+
 class SocialService {
-  SocialService({http.Client? client}) : _client = client ?? http.Client();
+  SocialService({
+    http.Client? client,
+    this.sessionProvider,
+    this.onSessionExpired,
+  }) : _client = client ?? http.Client();
 
   final http.Client _client;
+  Future<AuthSession?> Function({bool forceRefresh})? sessionProvider;
+  Future<void> Function()? onSessionExpired;
+
+  void configureAuth({
+    required Future<AuthSession?> Function({bool forceRefresh}) sessionProvider,
+    required Future<void> Function() onSessionExpired,
+  }) {
+    this.sessionProvider = sessionProvider;
+    this.onSessionExpired = onSessionExpired;
+  }
+
+  static bool isJwtExpiredResponse(int statusCode, String body) {
+    if (statusCode == 401) return true;
+    final lower = body.toLowerCase();
+    return lower.contains('jwt expired') ||
+        lower.contains('pgrst301') ||
+        lower.contains('pgrst303') ||
+        lower.contains('invalid jwt') ||
+        lower.contains('token is expired') ||
+        lower.contains('bad_jwt');
+  }
+
+  Future<AuthSession> _resolveSession(AuthSession fallback) async {
+    if (sessionProvider == null) return fallback;
+    final fresh = await sessionProvider!(forceRefresh: false);
+    if (fresh == null) {
+      await onSessionExpired?.call();
+      throw SocialAuthExpiredException();
+    }
+    return fresh;
+  }
+
+  Future<http.Response> _sendWithAuthRetry(
+    AuthSession fallback,
+    Future<http.Response> Function(AuthSession active) requestFn,
+  ) async {
+    var active = await _resolveSession(fallback);
+    var res = await requestFn(active);
+    if (!isJwtExpiredResponse(res.statusCode, res.body)) return res;
+
+    if (sessionProvider != null) {
+      final refreshed = await sessionProvider!(forceRefresh: true);
+      if (refreshed != null && refreshed.accessToken.isNotEmpty) {
+        active = refreshed;
+        res = await requestFn(active);
+        if (!isJwtExpiredResponse(res.statusCode, res.body)) return res;
+      }
+    }
+
+    await onSessionExpired?.call();
+    throw SocialAuthExpiredException();
+  }
 
   Map<String, String> _headers(AuthSession session, {String? prefer}) {
     return {
@@ -31,6 +93,9 @@ class SocialService {
 
   void _ensureOk(http.Response res) {
     if (res.statusCode >= 200 && res.statusCode < 300) return;
+    if (isJwtExpiredResponse(res.statusCode, res.body)) {
+      throw SocialAuthExpiredException();
+    }
     String msg = '';
     String code = '';
     try {
@@ -91,19 +156,22 @@ class SocialService {
     final username = '${cleaned}_$suffix';
 
     final uri = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/profiles');
-    final res = await _client.post(
-      uri,
-      headers: _headers(
-        session,
-        prefer: 'resolution=merge-duplicates,return=representation',
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.post(
+        uri,
+        headers: _headers(
+          s,
+          prefer: 'resolution=merge-duplicates,return=representation',
+        ),
+        body: jsonEncode({
+          'id': s.userId,
+          'username': username,
+          'display_name': baseRaw.isEmpty ? 'Pelajar' : baseRaw,
+          'avatar_color': '#6366f1',
+          'status': 'online',
+        }),
       ),
-      body: jsonEncode({
-        'id': session.userId,
-        'username': username,
-        'display_name': baseRaw.isEmpty ? 'Pelajar' : baseRaw,
-        'avatar_color': '#6366f1',
-        'status': 'online',
-      }),
     );
     _ensureOk(res);
     final list = _parseList(res.body);
@@ -123,7 +191,10 @@ class SocialService {
       '${AppConfig.supabaseUrl}/rest/v1/profiles'
       '?id=eq.${Uri.encodeQueryComponent(userId)}&select=*',
     );
-    final res = await _client.get(uri, headers: _headers(session));
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.get(uri, headers: _headers(s)),
+    );
     _ensureOk(res);
     final list = _parseList(res.body);
     return list.isEmpty ? null : UserProfile.fromJson(list.first);
@@ -140,7 +211,10 @@ class SocialService {
       '${AppConfig.supabaseUrl}/rest/v1/profiles'
       '?id=in.($filter)&select=*',
     );
-    final res = await _client.get(uri, headers: _headers(session));
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.get(uri, headers: _headers(s)),
+    );
     _ensureOk(res);
     final map = <String, UserProfile>{};
     for (final row in _parseList(res.body)) {
@@ -182,10 +256,13 @@ class SocialService {
     if (avatarUrl != null) {
       payload['avatar_url'] = avatarUrl;
     }
-    final res = await _client.patch(
-      uri,
-      headers: _headers(session, prefer: 'return=representation'),
-      body: jsonEncode(payload),
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.patch(
+        uri,
+        headers: _headers(s, prefer: 'return=representation'),
+        body: jsonEncode(payload),
+      ),
     );
     _ensureOk(res);
     final list = _parseList(res.body);
@@ -209,15 +286,18 @@ class SocialService {
     final uri = Uri.parse(
       '${AppConfig.supabaseUrl}/storage/v1/object/$bucket/$safePath',
     );
-    final res = await _client.post(
-      uri,
-      headers: {
-        'apikey': AppConfig.supabasePublishableKey,
-        'Authorization': 'Bearer ${session.accessToken}',
-        'Content-Type': contentType,
-        'x-upsert': 'true',
-      },
-      body: bytes,
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.post(
+        uri,
+        headers: {
+          'apikey': AppConfig.supabasePublishableKey,
+          'Authorization': 'Bearer ${s.accessToken}',
+          'Content-Type': contentType,
+          'x-upsert': 'true',
+        },
+        body: bytes,
+      ),
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
       String detail = '';
@@ -245,12 +325,15 @@ class SocialService {
         '${AppConfig.supabaseUrl}/rest/v1/profiles'
         '?id=eq.${Uri.encodeQueryComponent(session.userId)}',
       );
-      await _client.patch(
-        uri,
-        headers: _headers(session),
-        body: jsonEncode({
-          'last_seen': DateTime.now().toUtc().toIso8601String(),
-        }),
+      await _sendWithAuthRetry(
+        session,
+        (s) => _client.patch(
+          uri,
+          headers: _headers(s),
+          body: jsonEncode({
+            'last_seen': DateTime.now().toUtc().toIso8601String(),
+          }),
+        ),
       );
     } catch (_) {
       // Non-blocking heartbeat.
@@ -263,13 +346,16 @@ class SocialService {
         '${AppConfig.supabaseUrl}/rest/v1/profiles'
         '?id=eq.${Uri.encodeQueryComponent(session.userId)}',
       );
-      await _client.patch(
-        uri,
-        headers: _headers(session),
-        body: jsonEncode({
-          'status': status,
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        }),
+      await _sendWithAuthRetry(
+        session,
+        (s) => _client.patch(
+          uri,
+          headers: _headers(s),
+          body: jsonEncode({
+            'status': status,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          }),
+        ),
       );
     } catch (_) {
       // Non-blocking status sync.
@@ -288,7 +374,7 @@ class SocialService {
       '&or=(username.ilike.*${Uri.encodeQueryComponent(q)}*,display_name.ilike.*${Uri.encodeQueryComponent(q)}*)'
       '&limit=20&select=*',
     );
-    final res = await _client.get(uri, headers: _headers(session));
+    final res = await _sendWithAuthRetry(session, (s) => _client.get(uri, headers: _headers(s)));
     _ensureOk(res);
     return _parseList(res.body).map(UserProfile.fromJson).toList();
   }
@@ -302,7 +388,10 @@ class SocialService {
       '?or=(requester_id.eq.$me,addressee_id.eq.$me)'
       '&order=created_at.desc&select=*',
     );
-    final res = await _client.get(uri, headers: _headers(session));
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.get(uri, headers: _headers(s)),
+    );
     _ensureOk(res);
     return _parseList(res.body).map(Friendship.fromJson).toList();
   }
@@ -312,14 +401,17 @@ class SocialService {
     String addresseeId,
   ) async {
     final uri = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/friendships');
-    final res = await _client.post(
-      uri,
-      headers: _headers(session),
-      body: jsonEncode({
-        'requester_id': session.userId,
-        'addressee_id': addresseeId,
-        'status': 'pending',
-      }),
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.post(
+        uri,
+        headers: _headers(s),
+        body: jsonEncode({
+          'requester_id': s.userId,
+          'addressee_id': addresseeId,
+          'status': 'pending',
+        }),
+      ),
     );
     _ensureOk(res);
   }
@@ -333,10 +425,13 @@ class SocialService {
       '${AppConfig.supabaseUrl}/rest/v1/friendships'
       '?id=eq.${Uri.encodeQueryComponent(friendshipId)}',
     );
-    final res = await _client.patch(
-      uri,
-      headers: _headers(session),
-      body: jsonEncode({'status': accept ? 'accepted' : 'rejected'}),
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.patch(
+        uri,
+        headers: _headers(s),
+        body: jsonEncode({'status': accept ? 'accepted' : 'rejected'}),
+      ),
     );
     _ensureOk(res);
   }
@@ -349,7 +444,7 @@ class SocialService {
       '${AppConfig.supabaseUrl}/rest/v1/friendships'
       '?id=eq.${Uri.encodeQueryComponent(friendshipId)}',
     );
-    final res = await _client.delete(uri, headers: _headers(session));
+    final res = await _sendWithAuthRetry(session, (s) => _client.delete(uri, headers: _headers(s)));
     _ensureOk(res);
   }
 
@@ -361,7 +456,10 @@ class SocialService {
       '?user_id=eq.${Uri.encodeQueryComponent(session.userId)}'
       '&select=room_id',
     );
-    final memRes = await _client.get(memUri, headers: _headers(session));
+    final memRes = await _sendWithAuthRetry(
+      session,
+      (s) => _client.get(memUri, headers: _headers(s)),
+    );
     _ensureOk(memRes);
     final roomIds = _parseList(memRes.body)
         .map((e) => (e['room_id'] ?? '').toString())
@@ -374,7 +472,10 @@ class SocialService {
       '${AppConfig.supabaseUrl}/rest/v1/chat_rooms'
       '?id=in.($filter)&order=created_at.desc&select=*',
     );
-    final roomRes = await _client.get(roomUri, headers: _headers(session));
+    final roomRes = await _sendWithAuthRetry(
+      session,
+      (s) => _client.get(roomUri, headers: _headers(s)),
+    );
     _ensureOk(roomRes);
     final rooms = _parseList(roomRes.body).map(ChatRoom.fromJson).toList();
 
@@ -387,7 +488,7 @@ class SocialService {
         '?room_id=in.($dFilter)&user_id=neq.${Uri.encodeQueryComponent(session.userId)}'
         '&select=room_id,user_id',
       );
-      final peerRes = await _client.get(peerUri, headers: _headers(session));
+      final peerRes = await _sendWithAuthRetry(session, (s) => _client.get(peerUri, headers: _headers(s)));
       if (peerRes.statusCode >= 200 && peerRes.statusCode < 300) {
         final peerRows = _parseList(peerRes.body);
         final peerIds =
@@ -420,7 +521,7 @@ class SocialService {
       '&user_id=neq.${Uri.encodeQueryComponent(session.userId)}'
       '&select=user_id',
     );
-    final res = await _client.get(uri, headers: _headers(session));
+    final res = await _sendWithAuthRetry(session, (s) => _client.get(uri, headers: _headers(s)));
     if (res.statusCode < 200 || res.statusCode >= 300) return [];
     return _parseList(res.body)
         .map((e) => (e['user_id'] ?? '').toString())
@@ -438,7 +539,7 @@ class SocialService {
       '?room_id=eq.${Uri.encodeQueryComponent(roomId)}'
       '&select=room_id,user_id,role,joined_at',
     );
-    final res = await _client.get(uri, headers: _headers(session));
+    final res = await _sendWithAuthRetry(session, (s) => _client.get(uri, headers: _headers(s)));
     if (res.statusCode < 200 || res.statusCode >= 300) return [];
     final members = _parseList(res.body).map(GroupMember.fromJson).toList();
     final profiles =
@@ -457,7 +558,7 @@ class SocialService {
       '${AppConfig.supabaseUrl}/rest/v1/chat_rooms'
       '?id=eq.${Uri.encodeQueryComponent(roomId)}&select=*',
     );
-    final res = await _client.get(uri, headers: _headers(session));
+    final res = await _sendWithAuthRetry(session, (s) => _client.get(uri, headers: _headers(s)));
     if (res.statusCode < 200 || res.statusCode >= 300) return null;
     final list = _parseList(res.body);
     return list.isEmpty ? null : ChatRoom.fromJson(list.first);
@@ -481,11 +582,7 @@ class SocialService {
     if (avatarUrl != null) body['p_avatar_url'] = avatarUrl;
     if (onlyAdminsSend != null) body['p_only_admins_send'] = onlyAdminsSend;
     if (onlyAdminsEdit != null) body['p_only_admins_edit'] = onlyAdminsEdit;
-    final res = await _client.post(
-      uri,
-      headers: _headers(session),
-      body: jsonEncode(body),
-    );
+    final res = await _sendWithAuthRetry(session, (s) => _client.post(uri, headers: _headers(s), body: jsonEncode(body)));
     _ensureOk(res);
     return ChatRoom.fromJson(
       Map<String, dynamic>.from(jsonDecode(res.body) as Map),
@@ -499,11 +596,7 @@ class SocialService {
     final uri = Uri.parse(
       '${AppConfig.supabaseUrl}/rest/v1/rpc/reset_group_invite_code',
     );
-    final res = await _client.post(
-      uri,
-      headers: _headers(session),
-      body: jsonEncode({'p_room_id': roomId}),
-    );
+    final res = await _sendWithAuthRetry(session, (s) => _client.post(uri, headers: _headers(s), body: jsonEncode({'p_room_id': roomId})));
     _ensureOk(res);
     return ChatRoom.fromJson(
       Map<String, dynamic>.from(jsonDecode(res.body) as Map),
@@ -519,14 +612,17 @@ class SocialService {
     final uri = Uri.parse(
       '${AppConfig.supabaseUrl}/rest/v1/rpc/set_group_member_role',
     );
-    final res = await _client.post(
-      uri,
-      headers: _headers(session),
-      body: jsonEncode({
-        'p_room_id': roomId,
-        'p_target_user_id': targetUserId,
-        'p_role': role,
-      }),
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.post(
+        uri,
+        headers: _headers(s),
+        body: jsonEncode({
+          'p_room_id': roomId,
+          'p_target_user_id': targetUserId,
+          'p_role': role,
+        }),
+      ),
     );
     _ensureOk(res);
   }
@@ -539,13 +635,16 @@ class SocialService {
     final uri = Uri.parse(
       '${AppConfig.supabaseUrl}/rest/v1/rpc/kick_group_member',
     );
-    final res = await _client.post(
-      uri,
-      headers: _headers(session),
-      body: jsonEncode({
-        'p_room_id': roomId,
-        'p_target_user_id': targetUserId,
-      }),
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.post(
+        uri,
+        headers: _headers(s),
+        body: jsonEncode({
+          'p_room_id': roomId,
+          'p_target_user_id': targetUserId,
+        }),
+      ),
     );
     _ensureOk(res);
   }
@@ -556,7 +655,7 @@ class SocialService {
       '?room_id=eq.${Uri.encodeQueryComponent(roomId)}'
       '&user_id=eq.${Uri.encodeQueryComponent(session.userId)}',
     );
-    final res = await _client.delete(uri, headers: _headers(session));
+    final res = await _sendWithAuthRetry(session, (s) => _client.delete(uri, headers: _headers(s)));
     _ensureOk(res);
   }
 
@@ -567,11 +666,7 @@ class SocialService {
     final uri = Uri.parse(
       '${AppConfig.supabaseUrl}/rest/v1/rpc/get_or_create_direct_room',
     );
-    final res = await _client.post(
-      uri,
-      headers: _headers(session),
-      body: jsonEncode({'target_user_id': targetUserId}),
-    );
+    final res = await _sendWithAuthRetry(session, (s) => _client.post(uri, headers: _headers(s), body: jsonEncode({'target_user_id': targetUserId})));
     _ensureOk(res);
     final decoded = jsonDecode(res.body);
     return ChatRoom.fromJson(Map<String, dynamic>.from(decoded as Map));
@@ -581,11 +676,7 @@ class SocialService {
     final uri = Uri.parse(
       '${AppConfig.supabaseUrl}/rest/v1/rpc/create_group_room',
     );
-    final res = await _client.post(
-      uri,
-      headers: _headers(session),
-      body: jsonEncode({'p_name': name.trim()}),
-    );
+    final res = await _sendWithAuthRetry(session, (s) => _client.post(uri, headers: _headers(s), body: jsonEncode({'p_name': name.trim()})));
     _ensureOk(res);
     final decoded = jsonDecode(res.body);
     return ChatRoom.fromJson(Map<String, dynamic>.from(decoded as Map));
@@ -599,11 +690,7 @@ class SocialService {
     final uri = Uri.parse(
       '${AppConfig.supabaseUrl}/rest/v1/rpc/join_group_by_code',
     );
-    final res = await _client.post(
-      uri,
-      headers: _headers(session),
-      body: jsonEncode({'p_invite_code': normalized}),
-    );
+    final res = await _sendWithAuthRetry(session, (s) => _client.post(uri, headers: _headers(s), body: jsonEncode({'p_invite_code': normalized})));
     _ensureOk(res);
     final decoded = jsonDecode(res.body);
     return ChatRoom.fromJson(Map<String, dynamic>.from(decoded as Map));
@@ -620,7 +707,10 @@ class SocialService {
       '?room_id=eq.${Uri.encodeQueryComponent(roomId)}'
       '&order=created_at.asc&limit=150&select=*',
     );
-    final res = await _client.get(uri, headers: _headers(session));
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.get(uri, headers: _headers(s)),
+    );
     _ensureOk(res);
     return _parseList(res.body).map(SocialMessage.fromJson).toList();
   }
@@ -658,10 +748,13 @@ class SocialService {
     if (audioDuration != null) {
       body['audio_duration'] = audioDuration;
     }
-    final res = await _client.post(
-      uri,
-      headers: _headers(session, prefer: 'return=representation'),
-      body: jsonEncode(body),
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.post(
+        uri,
+        headers: _headers(s, prefer: 'return=representation'),
+        body: jsonEncode({...body, 'sender_id': s.userId}),
+      ),
     );
     _ensureOk(res);
     final list = _parseList(res.body);
@@ -676,7 +769,7 @@ class SocialService {
       '${AppConfig.supabaseUrl}/rest/v1/messages'
       '?id=eq.${Uri.encodeQueryComponent(messageId)}',
     );
-    final res = await _client.delete(uri, headers: _headers(session));
+    final res = await _sendWithAuthRetry(session, (s) => _client.delete(uri, headers: _headers(s)));
     _ensureOk(res);
   }
 
@@ -685,11 +778,7 @@ class SocialService {
       final uri = Uri.parse(
         '${AppConfig.supabaseUrl}/rest/v1/rpc/mark_room_messages_read',
       );
-      await _client.post(
-        uri,
-        headers: _headers(session),
-        body: jsonEncode({'p_room_id': roomId}),
-      );
+      await _sendWithAuthRetry(session, (s) => _client.post(uri, headers: _headers(s), body: jsonEncode({'p_room_id': roomId})));
     } catch (_) {
       // Safe fallback before v2 migration is executed.
     }
@@ -700,7 +789,7 @@ class SocialService {
       final uri = Uri.parse(
         '${AppConfig.supabaseUrl}/rest/v1/rpc/get_unread_counts_by_room',
       );
-      final res = await _client.post(uri, headers: _headers(session));
+      final res = await _sendWithAuthRetry(session, (s) => _client.post(uri, headers: _headers(s)));
       if (res.statusCode < 200 || res.statusCode >= 300) return {};
       final map = <String, int>{};
       for (final row in _parseList(res.body)) {
@@ -709,6 +798,8 @@ class SocialService {
         if (rid.isNotEmpty) map[rid] = cnt;
       }
       return map;
+    } on SocialAuthExpiredException {
+      rethrow;
     } catch (_) {
       return {};
     }
@@ -726,9 +817,11 @@ class SocialService {
         '?user_id=eq.${Uri.encodeQueryComponent(session.userId)}'
         '&order=created_at.desc&limit=$limit&select=*',
       );
-      final res = await _client.get(uri, headers: _headers(session));
+      final res = await _sendWithAuthRetry(session, (s) => _client.get(uri, headers: _headers(s)));
       if (res.statusCode < 200 || res.statusCode >= 300) return [];
       return _parseList(res.body).map(SocialNotification.fromJson).toList();
+    } on SocialAuthExpiredException {
+      rethrow;
     } catch (_) {
       return [];
     }
@@ -739,7 +832,7 @@ class SocialService {
       final uri = Uri.parse(
         '${AppConfig.supabaseUrl}/rest/v1/rpc/mark_all_notifications_read',
       );
-      await _client.post(uri, headers: _headers(session));
+      await _sendWithAuthRetry(session, (s) => _client.post(uri, headers: _headers(s)));
     } catch (_) {}
   }
 
@@ -752,11 +845,7 @@ class SocialService {
         '${AppConfig.supabaseUrl}/rest/v1/notifications'
         '?id=eq.${Uri.encodeQueryComponent(notificationId)}',
       );
-      await _client.patch(
-        uri,
-        headers: _headers(session),
-        body: jsonEncode({'is_read': true}),
-      );
+      await _sendWithAuthRetry(session, (s) => _client.patch(uri, headers: _headers(s), body: jsonEncode({'is_read': true})));
     } catch (_) {}
   }
 
@@ -774,7 +863,7 @@ class SocialService {
         '${AppConfig.supabaseUrl}/rest/v1/poll_votes'
         '?message_id=in.($filter)&select=*',
       );
-      final res = await _client.get(uri, headers: _headers(session));
+      final res = await _sendWithAuthRetry(session, (s) => _client.get(uri, headers: _headers(s)));
       if (res.statusCode < 200 || res.statusCode >= 300) return [];
       return _parseList(res.body).map(PollVote.fromJson).toList();
     } catch (_) {
@@ -790,14 +879,17 @@ class SocialService {
     final uri = Uri.parse(
       '${AppConfig.supabaseUrl}/rest/v1/poll_votes?on_conflict=message_id,user_id',
     );
-    final res = await _client.post(
-      uri,
-      headers: _headers(session, prefer: 'resolution=merge-duplicates'),
-      body: jsonEncode({
-        'message_id': messageId,
-        'user_id': session.userId,
-        'option_index': optionIndex,
-      }),
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.post(
+        uri,
+        headers: _headers(s, prefer: 'resolution=merge-duplicates'),
+        body: jsonEncode({
+          'message_id': messageId,
+          'user_id': s.userId,
+          'option_index': optionIndex,
+        }),
+      ),
     );
     _ensureOk(res);
   }
@@ -814,7 +906,7 @@ class SocialService {
         '${AppConfig.supabaseUrl}/rest/v1/message_reactions'
         '?message_id=in.($filter)&select=*',
       );
-      final res = await _client.get(uri, headers: _headers(session));
+      final res = await _sendWithAuthRetry(session, (s) => _client.get(uri, headers: _headers(s)));
       if (res.statusCode < 200 || res.statusCode >= 300) return [];
       return _parseList(res.body).map(MessageReaction.fromJson).toList();
     } catch (_) {
@@ -835,19 +927,22 @@ class SocialService {
         '&user_id=eq.${Uri.encodeQueryComponent(session.userId)}'
         '&emoji=eq.${Uri.encodeQueryComponent(emoji)}',
       );
-      final res = await _client.delete(uri, headers: _headers(session));
+      final res = await _sendWithAuthRetry(session, (s) => _client.delete(uri, headers: _headers(s)));
       _ensureOk(res);
       return;
     }
     final uri = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/message_reactions');
-    final res = await _client.post(
-      uri,
-      headers: _headers(session, prefer: 'resolution=ignore-duplicates'),
-      body: jsonEncode({
-        'message_id': messageId,
-        'user_id': session.userId,
-        'emoji': emoji,
-      }),
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.post(
+        uri,
+        headers: _headers(s, prefer: 'resolution=ignore-duplicates'),
+        body: jsonEncode({
+          'message_id': messageId,
+          'user_id': s.userId,
+          'emoji': emoji,
+        }),
+      ),
     );
     _ensureOk(res);
   }
@@ -859,11 +954,7 @@ class SocialService {
     final uri = Uri.parse(
       '${AppConfig.supabaseUrl}/rest/v1/rpc/toggle_pin_message',
     );
-    final res = await _client.post(
-      uri,
-      headers: _headers(session),
-      body: jsonEncode({'p_message_id': messageId}),
-    );
+    final res = await _sendWithAuthRetry(session, (s) => _client.post(uri, headers: _headers(s), body: jsonEncode({'p_message_id': messageId})));
     _ensureOk(res);
     final decoded = jsonDecode(res.body);
     return SocialMessage.fromJson(Map<String, dynamic>.from(decoded as Map));

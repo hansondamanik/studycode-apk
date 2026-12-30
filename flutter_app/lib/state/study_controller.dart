@@ -23,12 +23,21 @@ class StudyController extends ChangeNotifier {
   })  : _storage = storage,
         _supabase = supabase ?? SupabaseService(),
         _gemini = gemini ?? GeminiService(),
-        _social = social ?? SocialService();
+        _social = social ?? SocialService() {
+    _social.configureAuth(
+      sessionProvider: ensureFreshSession,
+      onSessionExpired: handleSessionExpired,
+    );
+  }
 
   final LocalStorageService _storage;
   final SupabaseService _supabase;
   final GeminiService _gemini;
   final SocialService _social;
+
+  SocialService get socialService => _social;
+  Future<AuthSession?>? _refreshInFlight;
+  bool _handlingExpiry = false;
 
   bool lightMode = false;
   List<StudyTask> tasks = [];
@@ -1629,17 +1638,71 @@ ${code.trim().isEmpty ? '(tidak ada kode ditempel)' : code.trim()}
     }
   }
 
-  Future<AuthSession?> _ensureFreshSession() async {
+  Future<AuthSession?> ensureFreshSession({bool forceRefresh = false}) async {
     final current = session;
     if (current == null) return null;
-    if (!current.isExpired) return current;
+    if (!forceRefresh && !current.isExpired) return current;
+    if (current.refreshToken.trim().isEmpty) return null;
+
+    // Single-flight guard: prevent parallel refresh calls from racing
+    // rotating Supabase refresh tokens.
+    if (_refreshInFlight != null) return _refreshInFlight;
+
+    final completer = _supabase.refreshSession(current.refreshToken).then(
+      (refreshed) async {
+        session = refreshed;
+        await _storage.saveSupabaseSession(refreshed);
+        notifyListeners();
+        return refreshed;
+      },
+    ).catchError((Object e) {
+      final msg = e.toString().toLowerCase();
+      final isAuthDead = msg.contains('invalid') ||
+          msg.contains('expired') ||
+          msg.contains('refresh_token') ||
+          msg.contains('not found') ||
+          msg.contains('revoked') ||
+          msg.contains('400') ||
+          msg.contains('401');
+      if (isAuthDead) return null;
+      // Transient offline/network failure: preserve existing session unless caller forced refresh
+      return forceRefresh ? null : current;
+    });
+
+    _refreshInFlight = completer;
     try {
-      final refreshed = await _supabase.refreshSession(current.refreshToken);
-      session = refreshed;
-      await _storage.saveSupabaseSession(refreshed);
-      return refreshed;
-    } catch (_) {
-      return current;
+      return await completer;
+    } finally {
+      if (identical(_refreshInFlight, completer)) {
+        _refreshInFlight = null;
+      }
+    }
+  }
+
+  Future<AuthSession?> _ensureFreshSession() => ensureFreshSession();
+
+  Future<void> handleSessionExpired({
+    String message = 'Sesi login telah berakhir, silakan masuk kembali.',
+  }) async {
+    if (_handlingExpiry || session == null) return;
+    _handlingExpiry = true;
+    try {
+      _syncDebounce?.cancel();
+      final current = session;
+      session = null;
+      _cloudUpdatedAt = null;
+      _lastCloudPayload = null;
+      syncStatus = SyncStatusKind.error;
+      syncMessage = message;
+      await _storage.saveSupabaseSession(null);
+      await _storage.remove(AppConfig.keyCloudOwner);
+      notifyListeners();
+      onInAppNotification?.call('Sesi Berakhir', message, 'menu');
+      if (current != null) {
+        unawaited(_supabase.signOut(current.accessToken));
+      }
+    } finally {
+      _handlingExpiry = false;
     }
   }
 

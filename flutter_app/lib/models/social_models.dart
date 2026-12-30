@@ -120,6 +120,10 @@ class ChatRoom {
     required this.name,
     required this.isGroup,
     this.inviteCode,
+    this.description = '',
+    this.avatarUrl,
+    this.onlyAdminsSend = false,
+    this.onlyAdminsEdit = true,
     required this.createdBy,
     required this.createdAt,
     this.peerProfile,
@@ -127,13 +131,19 @@ class ChatRoom {
   });
 
   final String id;
-  final String name;
+  String name;
   final bool isGroup;
-  final String? inviteCode;
+  String? inviteCode;
+  String description;
+  String? avatarUrl;
+  bool onlyAdminsSend;
+  bool onlyAdminsEdit;
   final String createdBy;
   final String createdAt;
   UserProfile? peerProfile;
   int unreadCount;
+
+  bool get hasAvatar => avatarUrl != null && avatarUrl!.trim().isNotEmpty;
 
   String get displayTitle {
     if (isGroup) return name.trim().isNotEmpty ? name.trim() : 'Grup Belajar';
@@ -145,8 +155,37 @@ class ChatRoom {
         name: (json['name'] ?? '').toString(),
         isGroup: json['is_group'] == true,
         inviteCode: json['invite_code']?.toString(),
+        description: (json['description'] ?? '').toString(),
+        avatarUrl: json['avatar_url']?.toString(),
+        onlyAdminsSend: json['only_admins_send'] == true,
+        onlyAdminsEdit: json['only_admins_edit'] != false,
         createdBy: (json['created_by'] ?? '').toString(),
         createdAt: (json['created_at'] ?? '').toString(),
+      );
+}
+
+class GroupMember {
+  GroupMember({
+    required this.roomId,
+    required this.userId,
+    this.role = 'member',
+    this.joinedAt = '',
+    this.profile,
+  });
+
+  final String roomId;
+  final String userId;
+  String role; // 'admin' | 'member'
+  final String joinedAt;
+  UserProfile? profile;
+
+  bool get isAdmin => role == 'admin';
+
+  factory GroupMember.fromJson(Map<String, dynamic> json) => GroupMember(
+        roomId: (json['room_id'] ?? '').toString(),
+        userId: (json['user_id'] ?? '').toString(),
+        role: (json['role'] ?? 'member').toString(),
+        joinedAt: (json['joined_at'] ?? '').toString(),
       );
 }
 

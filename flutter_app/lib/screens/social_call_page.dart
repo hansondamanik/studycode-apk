@@ -21,6 +21,9 @@ class SupabaseRealtimeSignal {
   int _ref = 1;
   final Map<String, void Function(String event, Map<String, dynamic> payload)>
       _handlers = {};
+  final Map<String, void Function(List<Map<String, dynamic>> users)>
+      _presenceHandlers = {};
+  final Map<String, Map<String, Map<String, dynamic>>> _presenceState = {};
   final Set<String> _joinedTopics = {};
   bool _closed = false;
 
@@ -71,16 +74,55 @@ class SupabaseRealtimeSignal {
             ? Map<String, dynamic>.from(b['payload'] as Map)
             : <String, dynamic>{};
         _handlers[topic]?.call(innerEvent, innerPayload);
+      } else if (event == 'presence_state' && map['payload'] is Map) {
+        final pMap = Map<String, dynamic>.from(map['payload'] as Map);
+        final stateMap = <String, Map<String, dynamic>>{};
+        pMap.forEach((key, val) {
+          if (val is Map && val['metas'] is List && (val['metas'] as List).isNotEmpty) {
+            final first = (val['metas'] as List).first;
+            if (first is Map) {
+              stateMap[key] = Map<String, dynamic>.from(first);
+            }
+          }
+        });
+        _presenceState[topic] = stateMap;
+        _presenceHandlers[topic]?.call(stateMap.values.toList());
+      } else if (event == 'presence_diff' && map['payload'] is Map) {
+        final diff = Map<String, dynamic>.from(map['payload'] as Map);
+        final stateMap = _presenceState.putIfAbsent(topic, () => {});
+        final joins = diff['joins'];
+        if (joins is Map) {
+          joins.forEach((key, val) {
+            if (val is Map && val['metas'] is List && (val['metas'] as List).isNotEmpty) {
+              final first = (val['metas'] as List).first;
+              if (first is Map) {
+                stateMap[key.toString()] = Map<String, dynamic>.from(first);
+              }
+            }
+          });
+        }
+        final leaves = diff['leaves'];
+        if (leaves is Map) {
+          for (final key in leaves.keys) {
+            stateMap.remove(key.toString());
+          }
+        }
+        _presenceHandlers[topic]?.call(stateMap.values.toList());
       }
     } catch (_) {}
   }
 
   void joinBroadcast(
     String channelName,
-    void Function(String event, Map<String, dynamic> payload) onBroadcast,
-  ) {
+    void Function(String event, Map<String, dynamic> payload) onBroadcast, {
+    String? presenceKey,
+    void Function(List<Map<String, dynamic>> users)? onPresenceSync,
+  }) {
     final topic = 'realtime:$channelName';
     _handlers[topic] = onBroadcast;
+    if (onPresenceSync != null) {
+      _presenceHandlers[topic] = onPresenceSync;
+    }
     if (_joinedTopics.contains(topic)) return;
     _joinedTopics.add(topic);
     _sendRaw({
@@ -89,8 +131,23 @@ class SupabaseRealtimeSignal {
       'payload': {
         'config': {
           'broadcast': {'ack': false, 'self': false},
+          if (presenceKey != null) 'presence': {'key': presenceKey},
         },
         'access_token': session.accessToken,
+      },
+      'ref': '${_ref++}',
+    });
+  }
+
+  void trackPresence(String channelName, Map<String, dynamic> meta) {
+    final topic = 'realtime:$channelName';
+    _sendRaw({
+      'topic': topic,
+      'event': 'presence',
+      'payload': {
+        'type': 'presence',
+        'event': 'track',
+        'payload': meta,
       },
       'ref': '${_ref++}',
     });
@@ -126,6 +183,8 @@ class SupabaseRealtimeSignal {
     _closed = true;
     _heartbeat?.cancel();
     _handlers.clear();
+    _presenceHandlers.clear();
+    _presenceState.clear();
     _joinedTopics.clear();
     final ws = _ws;
     _ws = null;
@@ -173,6 +232,7 @@ class _SocialCallPageState extends State<SocialCallPage> {
   late final SupabaseRealtimeSignal _signal;
 
   MediaStream? _localStream;
+  List<Map<String, dynamic>> _participants = [];
   String _status = 'Menghubungkan...';
   String? _error;
   bool _muted = false;
@@ -202,7 +262,14 @@ class _SocialCallPageState extends State<SocialCallPage> {
     try {
       await _localRenderer.initialize();
       await _signal.connect();
-      _signal.joinBroadcast(_roomChannel, _handleRoomEvent);
+      _signal.joinBroadcast(
+        _roomChannel,
+        _handleRoomEvent,
+        presenceKey: widget.session.userId,
+        onPresenceSync: (users) {
+          if (mounted) setState(() => _participants = users);
+        },
+      );
 
       if (_incoming) {
         if (!mounted) return;
@@ -219,6 +286,17 @@ class _SocialCallPageState extends State<SocialCallPage> {
     }
   }
 
+  void _trackMyPresence() {
+    _signal.trackPresence(_roomChannel, {
+      'user_id': widget.session.userId,
+      'name': widget.myProfile?.effectiveName ?? 'Peserta',
+      'avatar_url': widget.myProfile?.avatarUrl,
+      'avatar_color': widget.myProfile?.avatarColor ?? '#6366f1',
+      'muted': _muted,
+      'is_video': widget.isVideo && !_camOff,
+    });
+  }
+
   Future<void> _acquireMedia() async {
     final stream = await navigator.mediaDevices.getUserMedia({
       'audio': true,
@@ -228,6 +306,7 @@ class _SocialCallPageState extends State<SocialCallPage> {
     });
     _localStream = stream;
     _localRenderer.srcObject = stream;
+    _trackMyPresence();
     if (mounted) setState(() {});
   }
 
@@ -505,6 +584,7 @@ class _SocialCallPageState extends State<SocialCallPage> {
     for (final track in stream.getAudioTracks()) {
       track.enabled = !_muted;
     }
+    _trackMyPresence();
   }
 
   void _toggleCamera() {
@@ -514,6 +594,7 @@ class _SocialCallPageState extends State<SocialCallPage> {
     for (final track in stream.getVideoTracks()) {
       track.enabled = !_camOff;
     }
+    _trackMyPresence();
   }
 
   String _fmt(int s) {
@@ -658,6 +739,90 @@ class _SocialCallPageState extends State<SocialCallPage> {
                 ],
               ),
             ),
+            if (_participants.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Column(
+                  children: [
+                    Text(
+                      'PESERTA PANGGILAN (${_participants.length})',
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 9.5,
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.center,
+                      children: _participants.map((p) {
+                        final name = (p['name'] ?? 'Peserta').toString();
+                        final muted = p['muted'] == true;
+                        final avatarUrl = p['avatar_url']?.toString();
+                        final initials = name.trim().isEmpty
+                            ? 'SC'
+                            : name.trim().substring(0, name.trim().length >= 2 ? 2 : 1).toUpperCase();
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white10,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: muted
+                                  ? AppColors.rose.withValues(alpha: 0.45)
+                                  : AppColors.mint.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircleAvatar(
+                                radius: 10,
+                                backgroundColor: AppColors.indigo,
+                                backgroundImage: (avatarUrl != null &&
+                                        avatarUrl.isNotEmpty)
+                                    ? NetworkImage(avatarUrl)
+                                    : null,
+                                child: (avatarUrl == null || avatarUrl.isEmpty)
+                                    ? Text(
+                                        initials,
+                                        style: const TextStyle(
+                                          fontSize: 8,
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                name,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Icon(
+                                muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                                size: 12,
+                                color: muted ? AppColors.rose : AppColors.mint,
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),

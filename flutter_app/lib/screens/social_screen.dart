@@ -1494,6 +1494,7 @@ class _SocialScreenState extends State<SocialScreen> {
                       Container(
                         width: 42,
                         height: 42,
+                        clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
                           color: (room.isGroup
                                   ? AppColors.violet
@@ -1501,14 +1502,23 @@ class _SocialScreenState extends State<SocialScreen> {
                               .withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(13),
                         ),
-                        child: Icon(
-                          room.isGroup
-                              ? Icons.groups_rounded
-                              : Icons.person_rounded,
-                          color: room.isGroup
-                              ? AppColors.violet
-                              : AppColors.indigo,
-                        ),
+                        child: room.isGroup && room.hasAvatar
+                            ? Image.network(
+                                room.avatarUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.groups_rounded,
+                                  color: AppColors.violet,
+                                ),
+                              )
+                            : Icon(
+                                room.isGroup
+                                    ? Icons.groups_rounded
+                                    : Icons.person_rounded,
+                                color: room.isGroup
+                                    ? AppColors.violet
+                                    : AppColors.indigo,
+                              ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1671,6 +1681,8 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
   final _recorder = AudioRecorder();
   final _audioPlayer = AudioPlayer();
 
+  late ChatRoom _room;
+  List<GroupMember> _members = [];
   List<SocialMessage> _messages = [];
   List<PollVote> _pollVotes = [];
   List<MessageReaction> _reactions = [];
@@ -1682,6 +1694,20 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
   String _composeType = 'text'; // 'text' | 'code'
   SocialMessage? _replyTo;
   Timer? _pollTimer;
+
+  bool get _isAdmin {
+    if (!_room.isGroup) return false;
+    if (_room.createdBy == widget.session.userId) return true;
+    final me =
+        _members.where((m) => m.userId == widget.session.userId).firstOrNull;
+    return me?.isAdmin == true;
+  }
+
+  bool get _canSend {
+    if (!_room.isGroup) return true;
+    if (!_room.onlyAdminsSend) return true;
+    return _isAdmin;
+  }
 
   // Voice Note recording state
   bool _recording = false;
@@ -1700,6 +1726,7 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
   @override
   void initState() {
     super.initState();
+    _room = widget.room;
     _posSub = _audioPlayer.onPositionChanged.listen((d) {
       if (mounted && _playingMsgId != null) setState(() => _audioPos = d);
     });
@@ -1758,6 +1785,64 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
     });
   }
 
+  Future<void> _fetchRoomMeta({bool silent = true}) async {
+    if (!_room.isGroup) return;
+    try {
+      final fresh =
+          await _sharedSocialService.fetchRoomById(widget.session, _room.id);
+      final members = await _sharedSocialService.fetchRoomMembers(
+        widget.session,
+        _room.id,
+        creatorId: fresh?.createdBy ?? _room.createdBy,
+      );
+      if (!mounted) return;
+      if (members.isNotEmpty &&
+          !members.any((m) => m.userId == widget.session.userId)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Kamu tidak lagi menjadi anggota grup ini.'),
+          ),
+        );
+        Navigator.of(context).pop();
+        return;
+      }
+      setState(() {
+        if (fresh != null) _room = fresh;
+        if (members.isNotEmpty) _members = members;
+      });
+    } catch (e) {
+      if (!silent && mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
+  }
+
+  Future<void> _openGroupInfo() async {
+    if (!_room.isGroup) return;
+    await _fetchRoomMeta();
+    if (!mounted) return;
+    final left = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _GroupInfoSheet(
+        session: widget.session,
+        room: _room,
+        initialMembers: _members,
+        onRoomUpdated: (updated) {
+          if (mounted) setState(() => _room = updated);
+        },
+        onMembersUpdated: (updated) {
+          if (mounted) setState(() => _members = updated);
+        },
+      ),
+    );
+    if (left == true && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollCtrl.hasClients) {
@@ -1804,6 +1889,7 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
         _error = null;
       });
       unawaited(_fetchExtras(list));
+      if (_room.isGroup) unawaited(_fetchRoomMeta());
       if (list.length > prevLen) _scrollToBottom();
     } catch (e) {
       if (!mounted) return;
@@ -2272,41 +2358,77 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final room = widget.room;
+    final room = _room;
     final peer = room.peerProfile;
     final pinnedMsg = _messages.where((x) => x.isPinned).lastOrNull;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Row(
-          children: [
-            if (!room.isGroup && peer != null) ...[
-              _AvatarBubble(profile: peer, radius: 17),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    room.displayTitle,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 15.5, fontWeight: FontWeight.w800),
+        title: InkWell(
+          onTap: room.isGroup ? _openGroupInfo : null,
+          borderRadius: BorderRadius.circular(10),
+          child: Row(
+            children: [
+              if (!room.isGroup && peer != null) ...[
+                _AvatarBubble(profile: peer, radius: 17),
+                const SizedBox(width: 10),
+              ] else if (room.isGroup) ...[
+                Container(
+                  width: 34,
+                  height: 34,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: AppColors.indigo.withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
                   ),
-                  Text(
-                    room.isGroup
-                        ? 'Grup Belajar'
-                        : (peer?.lastSeenLabel ?? 'Chat 1-on-1'),
-                    style:
-                        const TextStyle(fontSize: 10.5, color: AppColors.muted),
-                  ),
-                ],
+                  child: room.hasAvatar
+                      ? Image.network(
+                          room.avatarUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.groups_rounded,
+                            size: 19,
+                            color: AppColors.indigo,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.groups_rounded,
+                          size: 19,
+                          color: AppColors.indigo,
+                        ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      room.displayTitle,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 15.5, fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      room.isGroup
+                          ? '${_members.isNotEmpty ? '${_members.length} Anggota • ' : ''}Info Grup'
+                          : (peer?.lastSeenLabel ?? 'Chat 1-on-1'),
+                      style: const TextStyle(
+                          fontSize: 10.5, color: AppColors.muted),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
+          if (room.isGroup)
+            IconButton(
+              tooltip: 'Info & Pengaturan Grup',
+              onPressed: _openGroupInfo,
+              icon: const Icon(Icons.info_outline_rounded, size: 21),
+            ),
           IconButton(
             tooltip: 'Panggilan Suara',
             onPressed: () => _startCall(false),
@@ -2317,27 +2439,6 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
             onPressed: () => _startCall(true),
             icon: const Icon(Icons.videocam_rounded, size: 22),
           ),
-          if (room.isGroup && room.inviteCode != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ActionChip(
-                avatar: const Icon(Icons.copy_rounded, size: 13),
-                label: Text(
-                  room.inviteCode!,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: room.inviteCode!));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Kode undangan disalin!')),
-                  );
-                },
-              ),
-            ),
         ],
       ),
       body: Column(
@@ -2841,7 +2942,38 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
                         ],
                       ),
                     ),
-                  if (_recording)
+                  if (!_canSend)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: AppColors.amber.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.amber.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.lock_outline_rounded,
+                              size: 16, color: AppColors.amber),
+                          SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Hanya Admin yang dapat mengirim pesan di grup ini.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.amber,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (_recording)
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),

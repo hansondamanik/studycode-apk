@@ -1267,6 +1267,7 @@
       #notifPanel.hidden { display: none !important; }
     #socialProfileModal.hidden,
     #socialGroupModal.hidden,
+    #socialGroupInfoModal.hidden,
     #socialShareModal.hidden,
     #socialPollModal.hidden,
     #socialCallModal.hidden,
@@ -1285,6 +1286,7 @@
     #socialCallModal button,
     #socialProfileModal button,
     #socialGroupModal button,
+    #socialGroupInfoModal button,
     #socialShareModal button,
     #socialPollModal button {
       pointer-events: auto !important;
@@ -2775,14 +2777,15 @@
             <!-- Right Panel: Realtime Chat -->
             <div id="socialChatPanel" class="bg-slate-900 border border-slate-800 rounded-2xl flex flex-col min-h-[460px] max-h-[680px]">
               <div id="socialChatHeader" class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex items-center gap-2.5 min-w-0">
+                <button type="button" id="socialChatHeaderInfoBtn" onclick="window.openGroupInfo && window.openGroupInfo()" class="flex items-center gap-2.5 min-w-0 text-left hover:opacity-90 transition cursor-pointer">
                   <div id="socialChatAvatar" class="hidden w-9 h-9 rounded-xl bg-indigo-600 text-white font-bold text-xs grid place-items-center shrink-0 overflow-hidden"></div>
                   <div class="min-w-0">
                     <p id="socialChatTitle" class="text-sm font-bold text-white truncate">Pilih teman atau grup</p>
                     <p id="socialChatSubtitle" class="text-[11px] text-slate-400 truncate">Klik teman untuk chat 1-on-1 atau buka grup belajar.</p>
                   </div>
-                </div>
+                </button>
                 <div id="socialChatActions" class="hidden items-center gap-1.5 flex-wrap">
+                  <button type="button" id="socialGroupInfoIconBtn" onclick="window.openGroupInfo && window.openGroupInfo()" class="hidden text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition" title="Info &amp; Pengaturan Grup">ℹ Info</button>
                   <button type="button" id="socialAudioCallBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-medium transition" title="Panggilan Suara (WebRTC)">📞</button>
                   <button type="button" id="socialVideoCallBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600/35 border border-sky-500/40 text-sky-300 font-medium transition" title="Video Call (WebRTC)">📹</button>
                   <button type="button" id="socialCopyInviteBtn" class="hidden text-[11px] px-2.5 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-200 font-mono transition">Kode: -</button>
@@ -2806,6 +2809,7 @@
               </div>
 
               <form id="socialMessageForm" class="p-3 border-t border-slate-800 space-y-2">
+                <div id="socialAdminOnlyNotice" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-[11px] text-amber-200 text-center font-medium">🔒 Hanya Admin yang dapat mengirim pesan di grup ini.</div>
                 <div id="socialUploadBar" class="hidden text-[11px] text-indigo-300 bg-indigo-600/15 border border-indigo-500/30 rounded-lg px-2.5 py-1.5 flex items-center gap-2">
                   <span class="inline-block w-3 h-3 border-2 border-indigo-300 border-t-transparent rounded-full animate-spin"></span>
                   <span id="socialUploadText">Mengunggah file...</span>
@@ -3151,6 +3155,12 @@
 
   <div id="socialCallError" class="hidden mb-2 text-xs text-rose-300 bg-rose-950/70 border border-rose-500/40 px-3.5 py-2 rounded-xl max-w-lg text-center"></div>
 
+  <!-- Live Call Participants (Supabase Realtime Presence) -->
+  <div id="socialCallParticipantsWrap" class="hidden w-full max-w-4xl mb-2 px-2">
+    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 text-center">Peserta Panggilan (<span id="socialCallPartCount">0</span>)</p>
+    <div id="socialCallParticipants" class="flex flex-wrap items-center justify-center gap-2"></div>
+  </div>
+
   <div id="socialIncomingCallBtns" class="hidden relative z-[9995] pointer-events-auto items-center gap-4">
     <button type="button" id="socialCallRejectBtn" onclick="window.rejectCall && window.rejectCall()" class="px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold shadow-lg transition">✕ Tolak</button>
     <button type="button" id="socialCallAcceptBtn" onclick="window.acceptCall && window.acceptCall()" class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-lg transition">✓ Terima</button>
@@ -3160,6 +3170,81 @@
     <button type="button" id="socialCallMuteBtn" onclick="window.toggleMute && window.toggleMute()" class="px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold transition">🎤 Mute</button>
     <button type="button" id="socialCallCamBtn" onclick="window.toggleCam && window.toggleCam()" class="hidden px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold transition">📹 Matikan Kamera</button>
     <button type="button" id="socialCallEndBtn" onclick="window.endCall && window.endCall()" class="px-5 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-lg transition">📵 Akhiri Panggilan</button>
+  </div>
+</div>
+
+<!-- Group Info & WhatsApp-Style Admin Settings Modal -->
+<div id="socialGroupInfoModal" class="hidden fixed inset-0 z-[80] bg-slate-950/80 backdrop-blur-sm place-items-center p-4">
+  <div class="w-full max-w-lg max-h-[88vh] flex flex-col bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+    <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+      <div>
+        <h3 class="text-sm font-bold text-white">Info &amp; Pengaturan Grup</h3>
+        <p id="socialGiMemberCountTop" class="text-[11px] text-slate-400">0 Anggota</p>
+      </div>
+      <button type="button" onclick="window.closeSocialModal && window.closeSocialModal('socialGroupInfoModal')" class="text-slate-400 hover:text-white text-base px-1">✕</button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-5 space-y-5">
+      <!-- Header Info & Edit -->
+      <div class="flex items-start gap-3.5">
+        <div id="socialGiAvatarPreview" class="w-16 h-16 rounded-2xl bg-indigo-600 text-white font-bold text-lg grid place-items-center shrink-0 overflow-hidden">👥</div>
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <p id="socialGiNameView" class="text-base font-bold text-white truncate">Nama Grup</p>
+          <p id="socialGiDescView" class="text-xs text-slate-400 whitespace-pre-wrap break-words">Belum ada deskripsi grup.</p>
+          <div id="socialGiAvatarUploadWrap" class="hidden pt-1">
+            <input id="socialGiAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+            <button type="button" onclick="document.getElementById('socialGiAvatarFile')?.click()" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">📷 Ganti Ikon Grup (≤ 2 MB)</button>
+            <span id="socialGiAvatarStatus" class="text-[10px] text-slate-400 ml-2"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Edit Group Info Form (shown to admins, or everyone if only_admins_edit = false) -->
+      <form id="socialGiEditForm" onsubmit="event.preventDefault(); window.saveGroupInfo && window.saveGroupInfo();" class="hidden space-y-2.5 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+        <p class="text-[10.5px] font-bold uppercase tracking-wider text-indigo-300">Edit Info Grup</p>
+        <input id="socialGiNameInput" type="text" required minlength="2" placeholder="Nama grup" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+        <textarea id="socialGiDescInput" rows="2" placeholder="Deskripsi singkat grup belajar..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500 resize-none"></textarea>
+        <button type="submit" id="socialGiSaveBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-xl transition">Simpan Info Grup</button>
+      </form>
+
+      <!-- Invite Code Card -->
+      <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+        <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Kode Undangan Grup</p>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="socialGiInviteCode" class="font-mono text-sm font-bold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 px-3 py-1 rounded-lg tracking-widest">-</span>
+          <button type="button" onclick="window.copyGroupInvite && window.copyGroupInvite()" class="text-[11px] px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">📋 Salin</button>
+          <button type="button" id="socialGiResetCodeBtn" onclick="window.resetGroupInvite && window.resetGroupInvite()" class="hidden text-[11px] px-3 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/40 text-amber-300 font-medium transition">🔄 Reset Kode</button>
+        </div>
+      </div>
+
+      <!-- Admin-Only Group Settings (WhatsApp Style) -->
+      <div id="socialGiAdminSettings" class="hidden p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
+        <p class="text-[10.5px] font-bold uppercase tracking-wider text-amber-300">Pengaturan Grup (Admin)</p>
+        <label class="flex items-center justify-between gap-3 cursor-pointer">
+          <div>
+            <p class="text-xs font-semibold text-white">Hanya Admin yang mengirim pesan</p>
+            <p class="text-[10.5px] text-slate-400">Jika aktif, member biasa hanya bisa membaca chat.</p>
+          </div>
+          <input id="socialGiToggleOnlySend" type="checkbox" onchange="window.toggleGroupSetting && window.toggleGroupSetting('only_admins_send', this.checked)" class="w-4 h-4 accent-indigo-500 shrink-0" />
+        </label>
+        <label class="flex items-center justify-between gap-3 cursor-pointer">
+          <div>
+            <p class="text-xs font-semibold text-white">Hanya Admin yang mengedit info grup</p>
+            <p class="text-[10.5px] text-slate-400">Batasi perubahan nama, deskripsi, dan foto grup.</p>
+          </div>
+          <input id="socialGiToggleOnlyEdit" type="checkbox" onchange="window.toggleGroupSetting && window.toggleGroupSetting('only_admins_edit', this.checked)" class="w-4 h-4 accent-indigo-500 shrink-0" />
+        </label>
+      </div>
+
+      <!-- Member List -->
+      <div class="space-y-2">
+        <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Daftar Anggota (<span id="socialGiMemberCount">0</span>)</p>
+        <div id="socialGiMembersList" class="space-y-1.5"></div>
+      </div>
+
+      <!-- Leave Group -->
+      <button type="button" onclick="window.leaveCurrentGroup && window.leaveCurrentGroup()" class="w-full py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-rose-300 text-xs font-semibold transition">🚪 Keluar dari Grup</button>
+    </div>
   </div>
 </div>
 
@@ -9938,7 +10023,14 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       callCamOff: false,
       callTimer: null,
       callSeconds: 0,
-      pendingOffer: null
+      pendingOffer: null,
+      // v4: Group Management & Realtime Call Presence
+      activeRoomMembers: [],
+      roomMetaChannel: null,
+      roomMembersChannel: null,
+      callParticipants: [],
+      openMenuMemberId: null,
+      pendingGroupAvatarUrl: null
     };
 
     const $ = (id) => document.getElementById(id);
@@ -10036,7 +10128,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       if (state.heartbeatTimer) { clearInterval(state.heartbeatTimer); state.heartbeatTimer = null; }
       if (!sb) return;
       if (typeof endWebRtcCall === 'function') endWebRtcCall(false);
-      for (const chKey of ['friendChannel', 'msgChannel', 'notifChannel', 'profileChannel', 'pollChannel', 'reactChannel', 'callChannel', 'callIncomingChannel']) {
+      for (const chKey of ['friendChannel', 'msgChannel', 'notifChannel', 'profileChannel', 'pollChannel', 'reactChannel', 'roomMetaChannel', 'roomMembersChannel', 'callChannel', 'callIncomingChannel']) {
         if (state[chKey]) { try { sb.removeChannel(state[chKey]); } catch {} state[chKey] = null; }
       }
       setRealtimeBadge(false);
@@ -10279,6 +10371,100 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           renderMessages(false);
         })
         .subscribe();
+
+      if (state.roomMetaChannel) { try { sb.removeChannel(state.roomMetaChannel); } catch {} state.roomMetaChannel = null; }
+      state.roomMetaChannel = sb
+        .channel(`studycode-room-meta-${roomId}`)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_rooms', filter: `id=eq.${roomId}` }, (payload) => {
+          const updated = payload.new;
+          if (!updated) return;
+          const idx = state.rooms.findIndex((r) => r.id === roomId);
+          if (idx !== -1) state.rooms[idx] = { ...state.rooms[idx], ...updated };
+          if (state.activeRoom?.id === roomId) {
+            state.activeRoom = { ...state.activeRoom, ...updated };
+            renderChatHeader();
+            applyComposerPermissions();
+            if (!$('socialGroupInfoModal')?.classList.contains('hidden')) renderGroupInfoModal();
+          }
+          renderRooms();
+        })
+        .subscribe();
+
+      if (state.roomMembersChannel) { try { sb.removeChannel(state.roomMembersChannel); } catch {} state.roomMembersChannel = null; }
+      state.roomMembersChannel = sb
+        .channel(`studycode-room-members-${roomId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_members', filter: `room_id=eq.${roomId}` }, async () => {
+          if (!state.activeRoom || state.activeRoom.id !== roomId) return;
+          await fetchActiveRoomMembers(roomId);
+          const stillIn = state.activeRoomMembers.some((m) => m.user_id === state.user?.id);
+          if (!stillIn && state.activeRoom.is_group) {
+            notify('Kamu tidak lagi menjadi anggota grup ini.', 'info');
+            closeSocialModal('socialGroupInfoModal');
+            state.activeRoom = null;
+            state.messages = [];
+            renderAll();
+            await loadSocialData(true);
+            return;
+          }
+          renderChatHeader();
+          applyComposerPermissions();
+          if (!$('socialGroupInfoModal')?.classList.contains('hidden')) renderGroupInfoModal();
+        })
+        .subscribe();
+    };
+
+    const getMyRoomRole = (room) => {
+      if (!room || !room.is_group || !state.user) return 'member';
+      if (room.created_by === state.user.id) return 'admin';
+      const mem = state.activeRoomMembers.find((m) => m.user_id === state.user.id);
+      return mem?.role === 'admin' ? 'admin' : 'member';
+    };
+    const isCurrentRoomAdmin = (room = state.activeRoom) => {
+      if (!room || !room.is_group) return false;
+      return getMyRoomRole(room) === 'admin';
+    };
+    const canEditRoomInfo = (room = state.activeRoom) => {
+      if (!room || !room.is_group) return false;
+      return isCurrentRoomAdmin(room) || room.only_admins_edit === false;
+    };
+    const canSendInRoom = (room = state.activeRoom) => {
+      if (!room) return false;
+      if (!room.is_group) return true;
+      if (!room.only_admins_send) return true;
+      return isCurrentRoomAdmin(room);
+    };
+
+    const fetchActiveRoomMembers = async (roomId) => {
+      if (!sb || !roomId) { state.activeRoomMembers = []; return []; }
+      try {
+        const res = await sb.from('chat_members').select('room_id,user_id,role,joined_at').eq('room_id', roomId);
+        if (res.error) throw res.error;
+        const rows = res.data || [];
+        await fetchProfilesByIds(rows.map((m) => m.user_id));
+        // Fallback: ensure creator is treated as admin in UI even before v4 backfill
+        const room = state.activeRoom?.id === roomId ? state.activeRoom : state.rooms.find((r) => r.id === roomId);
+        state.activeRoomMembers = rows.map((m) => ({
+          ...m,
+          role: m.role === 'admin' || (room && m.user_id === room.created_by) ? 'admin' : 'member'
+        }));
+        return state.activeRoomMembers;
+      } catch (err) {
+        console.warn('fetchActiveRoomMembers warning:', err?.message || err);
+        return state.activeRoomMembers;
+      }
+    };
+
+    const applyComposerPermissions = () => {
+      const room = state.activeRoom;
+      const notice = $('socialAdminOnlyNotice');
+      const allowed = canSendInRoom(room);
+      if (notice) notice.classList.toggle('hidden', !room || !room.is_group || allowed);
+      const disabled = !room || !allowed;
+      if ($('socialMsgInput')) $('socialMsgInput').disabled = disabled;
+      if ($('socialSendBtn')) $('socialSendBtn').disabled = disabled;
+      if ($('socialAttachBtn')) $('socialAttachBtn').disabled = disabled;
+      if ($('socialPollOpenBtn')) $('socialPollOpenBtn').disabled = disabled;
+      if ($('socialVoiceBtn')) $('socialVoiceBtn').disabled = disabled;
     };
 
     const markRoomRead = async (roomId) => {
@@ -10336,8 +10522,11 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     const renderChatHeader = () => {
       const room = state.activeRoom;
       const avEl = $('socialChatAvatar');
+      const infoBtn = $('socialGroupInfoIconBtn');
+      const copyBtn = $('socialCopyInviteBtn');
       if (!room) {
         avEl?.classList.add('hidden');
+        infoBtn?.classList.add('hidden');
         if ($('socialChatTitle')) $('socialChatTitle').textContent = 'Pilih teman atau grup';
         if ($('socialChatSubtitle')) $('socialChatSubtitle').textContent = 'Klik teman untuk chat 1-on-1 atau buka grup belajar.';
         return;
@@ -10346,10 +10535,25 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       if (!room.is_group && room._peer) {
         avEl?.classList.remove('hidden');
         applyAvatarToEl(avEl, room._peer);
+        infoBtn?.classList.add('hidden');
         if ($('socialChatSubtitle')) $('socialChatSubtitle').textContent = formatLastSeen(room._peer);
       } else {
-        avEl?.classList.add('hidden');
-        if ($('socialChatSubtitle')) $('socialChatSubtitle').textContent = 'Grup belajar real-time';
+        avEl?.classList.remove('hidden');
+        if (room.avatar_url) {
+          applyAvatarToEl(avEl, { avatar_url: room.avatar_url, avatar_color: '#6366f1', display_name: room.name || 'G' });
+        } else if (avEl) {
+          avEl.style.backgroundColor = '#4f46e5';
+          avEl.textContent = '👥';
+        }
+        infoBtn?.classList.remove('hidden');
+        if (copyBtn && room.invite_code) copyBtn.textContent = `Kode: ${room.invite_code} (Salin)`;
+        const count = state.activeRoomMembers.length;
+        const lockNote = room.only_admins_send ? ' • Hanya Admin kirim pesan' : '';
+        if ($('socialChatSubtitle')) {
+          $('socialChatSubtitle').textContent = count > 0
+            ? `${count} Anggota${lockNote} • Klik untuk Info Grup`
+            : `Grup belajar real-time${lockNote} • Klik untuk Info Grup`;
+        }
       }
     };
 
@@ -10438,7 +10642,9 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         const unread = state.unreadByRoom[r.id] || 0;
         const leftIcon = !r.is_group && r._peer
           ? avatarHtml(r._peer, 'w-9 h-9', 'text-xs')
-          : `<div class="w-9 h-9 rounded-xl ${r.is_group ? 'bg-indigo-600/25 text-indigo-300' : 'bg-sky-600/20 text-sky-300'} grid place-items-center text-sm shrink-0">${r.is_group ? '👥' : '💬'}</div>`;
+          : (r.is_group && r.avatar_url
+              ? `<div class="w-9 h-9 rounded-xl overflow-hidden shrink-0 bg-indigo-600/25 grid place-items-center"><img src="${esc(r.avatar_url)}" alt="Grup" class="w-full h-full object-cover" /></div>`
+              : `<div class="w-9 h-9 rounded-xl ${r.is_group ? 'bg-indigo-600/25 text-indigo-300' : 'bg-sky-600/20 text-sky-300'} grid place-items-center text-sm shrink-0">${r.is_group ? '👥' : '💬'}</div>`);
         return `<button type="button" data-social-open-room="${esc(r.id)}" class="w-full text-left rounded-xl p-2.5 border transition flex items-center gap-2.5 ${active ? 'bg-indigo-600/20 border-indigo-500/40' : 'bg-slate-950 hover:bg-slate-800/90 border-slate-800'}">
           ${leftIcon}
           <div class="min-w-0 flex-1">
@@ -10686,20 +10892,22 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           copyBtn.classList.add('hidden');
         }
       }
-      if ($('socialMsgInput')) $('socialMsgInput').disabled = false;
-      if ($('socialSendBtn')) $('socialSendBtn').disabled = false;
-      if ($('socialAttachBtn')) $('socialAttachBtn').disabled = false;
-      if ($('socialPollOpenBtn')) $('socialPollOpenBtn').disabled = false;
-      if ($('socialVoiceBtn')) $('socialVoiceBtn').disabled = false;
+      state.activeRoomMembers = [];
+      applyComposerPermissions();
       renderRooms();
       const box = $('socialMessagesList');
       if (box) box.innerHTML = `<p class="text-xs text-slate-400 text-center py-10">Memuat pesan...</p>`;
       try {
         await ensureRoomMembership(room.id);
-        const { data, error } = await sb.from('messages').select('*').eq('room_id', room.id).order('created_at', { ascending: true }).limit(200);
-        if (error) throw error;
-        state.messages = data || [];
+        const [msgRes] = await Promise.all([
+          sb.from('messages').select('*').eq('room_id', room.id).order('created_at', { ascending: true }).limit(200),
+          room.is_group ? fetchActiveRoomMembers(room.id) : Promise.resolve([])
+        ]);
+        if (msgRes.error) throw msgRes.error;
+        state.messages = msgRes.data || [];
         await Promise.all([fetchProfilesByIds(state.messages.map((m) => m.sender_id)), fetchRoomExtras()]);
+        renderChatHeader();
+        applyComposerPermissions();
         renderMessages();
         subscribeRoomMessages(room.id);
         void markRoomRead(room.id);
@@ -10799,7 +11007,21 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       if (state.callChannel && state.callRoomId === roomId) return state.callChannel;
       if (state.callChannel) { try { sb.removeChannel(state.callChannel); } catch {} state.callChannel = null; }
       state.callRoomId = roomId;
-      const ch = sb.channel(`studycode-call-${roomId}`, { config: { broadcast: { self: false } } });
+      const ch = sb.channel(`studycode-call-${roomId}`, {
+        config: {
+          broadcast: { self: false },
+          presence: { key: state.user?.id || `anon-${Date.now()}` }
+        }
+      });
+      ch.on('presence', { event: 'sync' }, () => {
+        const ps = ch.presenceState();
+        const list = [];
+        Object.values(ps).forEach((arr) => {
+          if (Array.isArray(arr) && arr[0]) list.push(arr[0]);
+        });
+        state.callParticipants = list;
+        renderCallParticipants();
+      });
       ch.on('broadcast', { event: 'call-accept' }, async ({ payload }) => {
         if (!payload?.from || !state.callActive || payload.from === state.user.id) return;
         if ($('socialCallStatus')) $('socialCallStatus').textContent = 'Terhubung';
@@ -10839,7 +11061,11 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         const pc = state.peers[payload.from];
         if (pc) { try { await pc.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch {} }
       });
-      ch.subscribe();
+      ch.subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          await trackCallPresence();
+        }
+      });
       state.callChannel = ch;
       return ch;
     };
@@ -10970,6 +11196,8 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       state.callActive = false;
       state.callRoomId = null;
       state.pendingOffer = null;
+      state.callParticipants = [];
+      renderCallParticipants();
       try {
         const lv = $('socialLocalVideo');
         if (lv) { lv.srcObject = null; lv.classList.add('hidden'); }
@@ -10980,17 +11208,52 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       } catch {}
     };
 
+    const renderCallParticipants = () => {
+      const wrap = $('socialCallParticipantsWrap');
+      const listEl = $('socialCallParticipants');
+      const cntEl = $('socialCallPartCount');
+      if (!wrap || !listEl) return;
+      const list = state.callParticipants || [];
+      wrap.classList.toggle('hidden', list.length === 0);
+      if (cntEl) cntEl.textContent = String(list.length);
+      listEl.innerHTML = list.map((p) => {
+        const micLabel = p.muted ? '🔇 Muted' : '🎤 Aktif';
+        const micCls = p.muted ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+        return `<div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs">
+          ${avatarHtml({ avatar_url: p.avatar_url, avatar_color: p.avatar_color || '#6366f1', display_name: p.name || 'Peserta' }, 'w-6 h-6', 'text-[9px]', 'rounded-full')}
+          <span class="text-white font-semibold max-w-[120px] truncate">${esc(p.name || 'Peserta')}</span>
+          <span class="text-[9.5px] px-1.5 py-0.5 rounded-full border ${micCls}">${micLabel}</span>
+        </div>`;
+      }).join('');
+    };
+
+    const trackCallPresence = async () => {
+      if (!state.callChannel || !state.user || !state.callActive) return;
+      try {
+        await state.callChannel.track({
+          user_id: state.user.id,
+          name: state.myProfile?.display_name || state.myProfile?.username || 'Peserta',
+          avatar_url: state.myProfile?.avatar_url || null,
+          avatar_color: state.myProfile?.avatar_color || '#6366f1',
+          muted: !!state.callMuted,
+          is_video: state.callType === 'video' && !state.callCamOff
+        });
+      } catch {}
+    };
+
     const toggleCallMute = () => {
       if (!state.localStream) return;
       state.callMuted = !state.callMuted;
       state.localStream.getAudioTracks().forEach((t) => { t.enabled = !state.callMuted; });
       if ($('socialCallMuteBtn')) $('socialCallMuteBtn').textContent = state.callMuted ? '🔇 Unmute' : '🎤 Mute';
+      void trackCallPresence();
     };
     const toggleCallCam = () => {
       if (!state.localStream) return;
       state.callCamOff = !state.callCamOff;
       state.localStream.getVideoTracks().forEach((t) => { t.enabled = !state.callCamOff; });
       if ($('socialCallCamBtn')) $('socialCallCamBtn').textContent = state.callCamOff ? '📷 Nyalakan Kamera' : '📹 Matikan Kamera';
+      void trackCallPresence();
     };
     const acceptIncomingCall = async () => {
       const offerInfo = state.pendingOffer;
@@ -11037,7 +11300,255 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     window.toggleCam = toggleCallCam;
     window.acceptCall = () => { void acceptIncomingCall(); };
     window.rejectCall = rejectIncomingCall;
+    const renderGroupInfoModal = () => {
+      const room = state.activeRoom;
+      if (!room || !room.is_group) return;
+      const isAdmin = isCurrentRoomAdmin(room);
+      const canEdit = canEditRoomInfo(room);
+      const members = [...state.activeRoomMembers].sort((a, b) => {
+        if (a.user_id === room.created_by) return -1;
+        if (b.user_id === room.created_by) return 1;
+        if (a.role === 'admin' && b.role !== 'admin') return -1;
+        if (b.role === 'admin' && a.role !== 'admin') return 1;
+        return 0;
+      });
+
+      const av = $('socialGiAvatarPreview');
+      if (av) {
+        if (state.pendingGroupAvatarUrl || room.avatar_url) {
+          applyAvatarToEl(av, { avatar_url: state.pendingGroupAvatarUrl || room.avatar_url, avatar_color: '#4f46e5', display_name: room.name || 'G' });
+        } else {
+          av.style.backgroundColor = '#4f46e5';
+          av.textContent = '👥';
+        }
+      }
+      if ($('socialGiNameView')) $('socialGiNameView').textContent = room.name || 'Grup Belajar';
+      if ($('socialGiDescView')) $('socialGiDescView').textContent = room.description || 'Belum ada deskripsi grup.';
+      if ($('socialGiInviteCode')) $('socialGiInviteCode').textContent = room.invite_code || '-';
+      if ($('socialGiMemberCountTop')) $('socialGiMemberCountTop').textContent = `${members.length} Anggota`;
+      if ($('socialGiMemberCount')) $('socialGiMemberCount').textContent = String(members.length);
+
+      $('socialGiAvatarUploadWrap')?.classList.toggle('hidden', !canEdit);
+      $('socialGiEditForm')?.classList.toggle('hidden', !canEdit);
+      if (canEdit) {
+        if ($('socialGiNameInput') && document.activeElement !== $('socialGiNameInput')) $('socialGiNameInput').value = room.name || '';
+        if ($('socialGiDescInput') && document.activeElement !== $('socialGiDescInput')) $('socialGiDescInput').value = room.description || '';
+      }
+
+      $('socialGiAdminSettings')?.classList.toggle('hidden', !isAdmin);
+      $('socialGiResetCodeBtn')?.classList.toggle('hidden', !isAdmin);
+      if ($('socialGiToggleOnlySend')) $('socialGiToggleOnlySend').checked = !!room.only_admins_send;
+      if ($('socialGiToggleOnlyEdit')) $('socialGiToggleOnlyEdit').checked = room.only_admins_edit !== false;
+
+      const listEl = $('socialGiMembersList');
+      if (listEl) {
+        if (!members.length) {
+          listEl.innerHTML = `<p class="text-xs text-slate-500 py-3 text-center">Memuat daftar anggota...</p>`;
+        } else {
+          listEl.innerHTML = members.map((m) => {
+            const p = state.profiles[m.user_id] || { id: m.user_id, display_name: 'Anggota', username: 'pelajar', avatar_color: '#6366f1' };
+            const isCreator = m.user_id === room.created_by;
+            const isMemAdmin = m.role === 'admin' || isCreator;
+            const isMe = m.user_id === state.user?.id;
+            const badges = [];
+            if (isCreator) badges.push('<span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">Pembuat</span>');
+            else if (isMemAdmin) badges.push('<span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">Admin</span>');
+            if (isMe) badges.push('<span class="text-[9.5px] text-slate-400">(Kamu)</span>');
+
+            const canManage = isAdmin && !isMe && !isCreator;
+            const menuOpen = state.openMenuMemberId === m.user_id;
+            const menuHtml = canManage ? `<div class="relative shrink-0">
+              <button type="button" onclick="window.toggleMemberActionMenu && window.toggleMemberActionMenu('${esc(m.user_id)}')" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm grid place-items-center" title="Kelola anggota">⋮</button>
+              ${menuOpen ? `<div class="absolute right-0 top-9 z-[90] w-48 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden text-xs">
+                ${isMemAdmin
+                  ? `<button type="button" onclick="window.setMemberRole && window.setMemberRole('${esc(m.user_id)}', 'member')" class="w-full text-left px-3 py-2 hover:bg-slate-800 text-amber-300">Berhentikan sebagai Admin</button>`
+                  : `<button type="button" onclick="window.setMemberRole && window.setMemberRole('${esc(m.user_id)}', 'admin')" class="w-full text-left px-3 py-2 hover:bg-slate-800 text-emerald-300">Jadikan Admin</button>`}
+                <button type="button" onclick="window.kickMember && window.kickMember('${esc(m.user_id)}')" class="w-full text-left px-3 py-2 hover:bg-rose-950/60 text-rose-300 border-t border-slate-800">Keluarkan dari Grup</button>
+              </div>` : ''}
+            </div>` : '';
+
+            return `<div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
+              ${avatarHtml(p, 'w-9 h-9', 'text-xs')}
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <p class="text-xs font-semibold text-white truncate">${esc(p.display_name || p.username)}</p>
+                  ${badges.join('')}
+                </div>
+                <p class="text-[10.5px] text-slate-400 truncate">@${esc(p.username || 'pelajar')}</p>
+              </div>
+              ${menuHtml}
+            </div>`;
+          }).join('');
+        }
+      }
+    };
+
+    const openGroupInfo = async () => {
+      const room = state.activeRoom;
+      if (!room || !room.is_group || !sb) return;
+      state.openMenuMemberId = null;
+      state.pendingGroupAvatarUrl = null;
+      if ($('socialGiAvatarStatus')) $('socialGiAvatarStatus').textContent = '';
+      const modal = $('socialGroupInfoModal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('grid'); }
+      renderGroupInfoModal();
+      await fetchActiveRoomMembers(room.id);
+      renderGroupInfoModal();
+    };
+
+    const copyGroupInvite = async () => {
+      const code = state.activeRoom?.invite_code;
+      if (!code) return;
+      try { await navigator.clipboard.writeText(code); notify(`Kode undangan ${code} disalin!`, 'success'); } catch {}
+    };
+
+    const resetGroupInvite = async () => {
+      const room = state.activeRoom;
+      if (!room || !room.is_group || !sb) return;
+      if (!confirm('Reset kode undangan? Kode lama tidak akan berlaku lagi.')) return;
+      try {
+        const { data, error } = await sb.rpc('reset_group_invite_code', { p_room_id: room.id });
+        if (error) throw error;
+        if (data) {
+          state.activeRoom = { ...state.activeRoom, ...data };
+          const idx = state.rooms.findIndex((r) => r.id === room.id);
+          if (idx !== -1) state.rooms[idx] = { ...state.rooms[idx], ...data };
+        }
+        renderChatHeader();
+        renderRooms();
+        renderGroupInfoModal();
+        notify(`Kode baru: ${state.activeRoom.invite_code}`, 'success');
+      } catch (err) {
+        showError(err?.message || 'Gagal mereset kode. Pastikan SQL v4 sudah dijalankan.');
+      }
+    };
+
+    const saveGroupInfo = async () => {
+      const room = state.activeRoom;
+      if (!room || !room.is_group || !sb) return;
+      const newName = ($('socialGiNameInput')?.value || '').trim();
+      const newDesc = ($('socialGiDescInput')?.value || '').trim();
+      if (newName.length < 2) { showError('Nama grup minimal 2 karakter.'); return; }
+      try {
+        const { data, error } = await sb.rpc('update_group_settings', {
+          p_room_id: room.id,
+          p_name: newName,
+          p_description: newDesc,
+          p_avatar_url: state.pendingGroupAvatarUrl || null
+        });
+        if (error) throw error;
+        if (data) {
+          state.activeRoom = { ...state.activeRoom, ...data };
+          const idx = state.rooms.findIndex((r) => r.id === room.id);
+          if (idx !== -1) state.rooms[idx] = { ...state.rooms[idx], ...data };
+        }
+        state.pendingGroupAvatarUrl = null;
+        renderChatHeader();
+        renderRooms();
+        renderGroupInfoModal();
+        notify('Info grup berhasil diperbarui!', 'success');
+      } catch (err) {
+        showError(err?.message || 'Gagal menyimpan info grup. Pastikan SQL v4 sudah dijalankan.');
+      }
+    };
+
+    const toggleGroupSetting = async (field, value) => {
+      const room = state.activeRoom;
+      if (!room || !room.is_group || !sb) return;
+      try {
+        const args = { p_room_id: room.id };
+        if (field === 'only_admins_send') args.p_only_admins_send = !!value;
+        if (field === 'only_admins_edit') args.p_only_admins_edit = !!value;
+        const { data, error } = await sb.rpc('update_group_settings', args);
+        if (error) throw error;
+        if (data) {
+          state.activeRoom = { ...state.activeRoom, ...data };
+          const idx = state.rooms.findIndex((r) => r.id === room.id);
+          if (idx !== -1) state.rooms[idx] = { ...state.rooms[idx], ...data };
+        }
+        renderChatHeader();
+        applyComposerPermissions();
+        renderGroupInfoModal();
+        notify('Pengaturan grup diperbarui!', 'success');
+      } catch (err) {
+        showError(err?.message || 'Gagal mengubah pengaturan grup.');
+        renderGroupInfoModal();
+      }
+    };
+
+    const toggleMemberActionMenu = (userId) => {
+      state.openMenuMemberId = state.openMenuMemberId === userId ? null : userId;
+      renderGroupInfoModal();
+    };
+
+    const setMemberRole = async (targetUserId, role) => {
+      const room = state.activeRoom;
+      if (!room || !sb) return;
+      state.openMenuMemberId = null;
+      try {
+        const { error } = await sb.rpc('set_group_member_role', {
+          p_room_id: room.id,
+          p_target_user_id: targetUserId,
+          p_role: role
+        });
+        if (error) throw error;
+        await fetchActiveRoomMembers(room.id);
+        renderGroupInfoModal();
+        notify(role === 'admin' ? 'Anggota dijadikan Admin!' : 'Admin diberhentikan.', 'success');
+      } catch (err) {
+        showError(err?.message || 'Gagal mengubah peran anggota.');
+      }
+    };
+
+    const kickMember = async (targetUserId) => {
+      const room = state.activeRoom;
+      if (!room || !sb) return;
+      state.openMenuMemberId = null;
+      const p = state.profiles[targetUserId];
+      if (!confirm(`Keluarkan ${p?.display_name || 'anggota ini'} dari grup?`)) return;
+      try {
+        const { error } = await sb.rpc('kick_group_member', {
+          p_room_id: room.id,
+          p_target_user_id: targetUserId
+        });
+        if (error) throw error;
+        await fetchActiveRoomMembers(room.id);
+        renderChatHeader();
+        renderGroupInfoModal();
+        notify('Anggota dikeluarkan dari grup.', 'success');
+      } catch (err) {
+        showError(err?.message || 'Gagal mengeluarkan anggota.');
+      }
+    };
+
+    const leaveCurrentGroup = async () => {
+      const room = state.activeRoom;
+      if (!room || !room.is_group || !sb || !state.user) return;
+      if (!confirm(`Yakin ingin keluar dari grup "${room.name}"?`)) return;
+      try {
+        const { error } = await sb.from('chat_members').delete().eq('room_id', room.id).eq('user_id', state.user.id);
+        if (error) throw error;
+        closeSocialModal('socialGroupInfoModal');
+        state.activeRoom = null;
+        state.activeRoomMembers = [];
+        state.messages = [];
+        notify('Kamu telah keluar dari grup.', 'info');
+        await loadSocialData(true);
+      } catch (err) {
+        showError(err?.message || 'Gagal keluar dari grup.');
+      }
+    };
+
     window.closeSocialModal = closeSocialModal;
+    window.openGroupInfo = () => { void openGroupInfo(); };
+    window.copyGroupInvite = () => { void copyGroupInvite(); };
+    window.resetGroupInvite = () => { void resetGroupInvite(); };
+    window.saveGroupInfo = () => { void saveGroupInfo(); };
+    window.toggleGroupSetting = (field, val) => { void toggleGroupSetting(field, val); };
+    window.toggleMemberActionMenu = toggleMemberActionMenu;
+    window.setMemberRole = (uid, role) => { void setMemberRole(uid, role); };
+    window.kickMember = (uid) => { void kickMember(uid); };
+    window.leaveCurrentGroup = () => { void leaveCurrentGroup(); };
 
     const bindEvents = () => {
       $('socialErrorClose')?.addEventListener('click', () => showError(''));
@@ -11207,6 +11718,37 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       $('socialStatusToggleBtn')?.addEventListener('click', () => {
         const next = state.myProfile?.status === 'focus' ? 'online' : 'focus';
         void setStatus(next);
+      });
+
+      // Group icon upload inside Info Grup Modal (reuses avatars bucket under user uid folder)
+      $('socialGiAvatarFile')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        const room = state.activeRoom;
+        if (!file || !room || !sb || !state.user) return;
+        const st = $('socialGiAvatarStatus');
+        if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+          if (st) st.textContent = 'Format harus JPG/PNG/WebP.';
+          e.target.value = '';
+          return;
+        }
+        if (file.size > MAX_AVATAR_BYTES) {
+          if (st) st.textContent = 'Maks 2 MB.';
+          e.target.value = '';
+          return;
+        }
+        if (st) st.textContent = 'Mengunggah...';
+        try {
+          const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+          const path = `${state.user.id}/group_${room.id}_${Date.now()}.${ext}`;
+          const url = await uploadFileToBucket('avatars', path, file);
+          state.pendingGroupAvatarUrl = url;
+          renderGroupInfoModal();
+          if (st) st.textContent = 'Siap! Klik Simpan Info Grup.';
+        } catch (err) {
+          if (st) st.textContent = err?.message || 'Gagal unggah.';
+        } finally {
+          e.target.value = '';
+        }
       });
 
       // Avatar upload in Profile Modal

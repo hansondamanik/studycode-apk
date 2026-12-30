@@ -428,6 +428,138 @@ class SocialService {
         .toList();
   }
 
+  Future<List<GroupMember>> fetchRoomMembers(
+    AuthSession session,
+    String roomId, {
+    String? creatorId,
+  }) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/chat_members'
+      '?room_id=eq.${Uri.encodeQueryComponent(roomId)}'
+      '&select=room_id,user_id,role,joined_at',
+    );
+    final res = await _client.get(uri, headers: _headers(session));
+    if (res.statusCode < 200 || res.statusCode >= 300) return [];
+    final members = _parseList(res.body).map(GroupMember.fromJson).toList();
+    final profiles =
+        await getProfilesByIds(session, members.map((m) => m.userId));
+    for (final m in members) {
+      m.profile = profiles[m.userId];
+      if (creatorId != null && m.userId == creatorId) {
+        m.role = 'admin';
+      }
+    }
+    return members;
+  }
+
+  Future<ChatRoom?> fetchRoomById(AuthSession session, String roomId) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/chat_rooms'
+      '?id=eq.${Uri.encodeQueryComponent(roomId)}&select=*',
+    );
+    final res = await _client.get(uri, headers: _headers(session));
+    if (res.statusCode < 200 || res.statusCode >= 300) return null;
+    final list = _parseList(res.body);
+    return list.isEmpty ? null : ChatRoom.fromJson(list.first);
+  }
+
+  Future<ChatRoom> updateGroupSettings(
+    AuthSession session, {
+    required String roomId,
+    String? name,
+    String? description,
+    String? avatarUrl,
+    bool? onlyAdminsSend,
+    bool? onlyAdminsEdit,
+  }) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/rpc/update_group_settings',
+    );
+    final body = <String, dynamic>{'p_room_id': roomId};
+    if (name != null) body['p_name'] = name.trim();
+    if (description != null) body['p_description'] = description.trim();
+    if (avatarUrl != null) body['p_avatar_url'] = avatarUrl;
+    if (onlyAdminsSend != null) body['p_only_admins_send'] = onlyAdminsSend;
+    if (onlyAdminsEdit != null) body['p_only_admins_edit'] = onlyAdminsEdit;
+    final res = await _client.post(
+      uri,
+      headers: _headers(session),
+      body: jsonEncode(body),
+    );
+    _ensureOk(res);
+    return ChatRoom.fromJson(
+      Map<String, dynamic>.from(jsonDecode(res.body) as Map),
+    );
+  }
+
+  Future<ChatRoom> resetGroupInviteCode(
+    AuthSession session,
+    String roomId,
+  ) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/rpc/reset_group_invite_code',
+    );
+    final res = await _client.post(
+      uri,
+      headers: _headers(session),
+      body: jsonEncode({'p_room_id': roomId}),
+    );
+    _ensureOk(res);
+    return ChatRoom.fromJson(
+      Map<String, dynamic>.from(jsonDecode(res.body) as Map),
+    );
+  }
+
+  Future<void> setGroupMemberRole(
+    AuthSession session, {
+    required String roomId,
+    required String targetUserId,
+    required String role,
+  }) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/rpc/set_group_member_role',
+    );
+    final res = await _client.post(
+      uri,
+      headers: _headers(session),
+      body: jsonEncode({
+        'p_room_id': roomId,
+        'p_target_user_id': targetUserId,
+        'p_role': role,
+      }),
+    );
+    _ensureOk(res);
+  }
+
+  Future<void> kickGroupMember(
+    AuthSession session, {
+    required String roomId,
+    required String targetUserId,
+  }) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/rpc/kick_group_member',
+    );
+    final res = await _client.post(
+      uri,
+      headers: _headers(session),
+      body: jsonEncode({
+        'p_room_id': roomId,
+        'p_target_user_id': targetUserId,
+      }),
+    );
+    _ensureOk(res);
+  }
+
+  Future<void> leaveGroup(AuthSession session, String roomId) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/chat_members'
+      '?room_id=eq.${Uri.encodeQueryComponent(roomId)}'
+      '&user_id=eq.${Uri.encodeQueryComponent(session.userId)}',
+    );
+    final res = await _client.delete(uri, headers: _headers(session));
+    _ensureOk(res);
+  }
+
   Future<ChatRoom> openDirectRoom(
     AuthSession session,
     String targetUserId,

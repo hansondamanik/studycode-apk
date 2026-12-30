@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:record/record.dart';
 
 import '../models/social_models.dart';
 import '../models/study_models.dart';
@@ -11,6 +14,7 @@ import '../state/study_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/motion.dart';
+import 'social_call_page.dart';
 
 final _sharedSocialService = SocialService();
 
@@ -93,6 +97,8 @@ class _SocialScreenState extends State<SocialScreen> {
   List<SocialNotification> _notifications = [];
   Timer? _pollTimer;
   Timer? _heartbeatTimer;
+  SupabaseRealtimeSignal? _ringSignal;
+  bool _inCallScreen = false;
 
   AuthSession? get _session => widget.controller.session;
 
@@ -102,6 +108,7 @@ class _SocialScreenState extends State<SocialScreen> {
     if (_session != null) {
       unawaited(_loadAll());
       unawaited(_sharedSocialService.touchLastSeen(_session!));
+      unawaited(_startRingListener(_session!));
       _pollTimer = Timer.periodic(
         const Duration(seconds: 10),
         (_) => _loadAll(silent: true),
@@ -117,10 +124,54 @@ class _SocialScreenState extends State<SocialScreen> {
     }
   }
 
+  Future<void> _startRingListener(AuthSession session) async {
+    try {
+      final sig = SupabaseRealtimeSignal(session);
+      _ringSignal = sig;
+      await sig.connect();
+      sig.joinBroadcast('studycode-ring-${session.userId}', (event, payload) {
+        if (event != 'call-invite' || !mounted || _inCallScreen) return;
+        final roomId = (payload['roomId'] ?? '').toString();
+        if (roomId.isEmpty) return;
+        final room = _rooms.where((r) => r.id == roomId).firstOrNull ??
+            ChatRoom(
+              id: roomId,
+              name: (payload['roomName'] ?? 'Panggilan').toString(),
+              isGroup: true,
+              createdBy: (payload['from'] ?? '').toString(),
+              createdAt: '',
+            );
+        _inCallScreen = true;
+        unawaited(
+          Navigator.of(context)
+              .push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SocialCallPage(
+                    session: session,
+                    room: room,
+                    isVideo: payload['callType'] == 'video',
+                    targetUserIds: const [],
+                    myProfile: _myProfile,
+                    incomingPayload: payload,
+                  ),
+                ),
+              )
+              .whenComplete(() => _inCallScreen = false),
+        );
+      });
+    } catch (_) {
+      // Non-blocking: outgoing calls still work independently.
+    }
+  }
+
   @override
   void dispose() {
     _pollTimer?.cancel();
     _heartbeatTimer?.cancel();
+    if (_ringSignal != null) {
+      unawaited(_ringSignal!.dispose());
+      _ringSignal = null;
+    }
     _searchCtrl.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -1613,10 +1664,16 @@ class _SocialRoomPage extends StatefulWidget {
 }
 
 class _SocialRoomPageState extends State<_SocialRoomPage> {
+  static const _quickEmojis = ['👍', '❤️', '😂', '🔥'];
+
   final _inputCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
+  final _recorder = AudioRecorder();
+  final _audioPlayer = AudioPlayer();
 
   List<SocialMessage> _messages = [];
+  List<PollVote> _pollVotes = [];
+  List<MessageReaction> _reactions = [];
   final Map<String, UserProfile> _senders = {};
   bool _loading = true;
   bool _sending = false;
@@ -1626,9 +1683,37 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
   SocialMessage? _replyTo;
   Timer? _pollTimer;
 
+  // Voice Note recording state
+  bool _recording = false;
+  bool _recordCancelled = false;
+  int _recordSeconds = 0;
+  Timer? _recordTimer;
+
+  // Voice Note playback state
+  String? _playingMsgId;
+  Duration _audioPos = Duration.zero;
+  Duration _audioDur = Duration.zero;
+  StreamSubscription<Duration>? _posSub;
+  StreamSubscription<Duration>? _durSub;
+  StreamSubscription<void>? _doneSub;
+
   @override
   void initState() {
     super.initState();
+    _posSub = _audioPlayer.onPositionChanged.listen((d) {
+      if (mounted && _playingMsgId != null) setState(() => _audioPos = d);
+    });
+    _durSub = _audioPlayer.onDurationChanged.listen((d) {
+      if (mounted && _playingMsgId != null) setState(() => _audioDur = d);
+    });
+    _doneSub = _audioPlayer.onPlayerComplete.listen((_) {
+      if (mounted) {
+        setState(() {
+          _playingMsgId = null;
+          _audioPos = Duration.zero;
+        });
+      }
+    });
     unawaited(_fetchMessages(markRead: true));
     _pollTimer = Timer.periodic(
       const Duration(seconds: 4),
@@ -1639,9 +1724,38 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _recordTimer?.cancel();
+    _posSub?.cancel();
+    _durSub?.cancel();
+    _doneSub?.cancel();
+    unawaited(_recorder.dispose());
+    unawaited(_audioPlayer.dispose());
     _inputCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
+  }
+
+  String _fmtDur(int totalSec) {
+    final s = totalSec < 0 ? 0 : totalSec;
+    final mm = (s ~/ 60).toString().padLeft(2, '0');
+    final ss = (s % 60).toString().padLeft(2, '0');
+    return '$mm:$ss';
+  }
+
+  Future<void> _fetchExtras(List<SocialMessage> list) async {
+    final pollIds = list.where((m) => m.isPoll).map((m) => m.id).toList();
+    final allIds = list.map((m) => m.id).toList();
+    final votes = pollIds.isEmpty
+        ? <PollVote>[]
+        : await _sharedSocialService.fetchPollVotes(widget.session, pollIds);
+    final reacts = allIds.isEmpty
+        ? <MessageReaction>[]
+        : await _sharedSocialService.fetchReactions(widget.session, allIds);
+    if (!mounted) return;
+    setState(() {
+      _pollVotes = votes;
+      _reactions = reacts;
+    });
   }
 
   void _scrollToBottom() {
@@ -1689,6 +1803,7 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
         _loading = false;
         _error = null;
       });
+      unawaited(_fetchExtras(list));
       if (list.length > prevLen) _scrollToBottom();
     } catch (e) {
       if (!mounted) return;
@@ -1863,11 +1978,303 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
     );
   }
 
+  Future<void> _startCall(bool isVideo) async {
+    final targets = await _sharedSocialService.fetchRoomMemberIds(
+      widget.session,
+      widget.room.id,
+    );
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SocialCallPage(
+          session: widget.session,
+          room: widget.room,
+          isVideo: isVideo,
+          targetUserIds: targets,
+          myProfile: widget.myProfile,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openCreatePollDialog() async {
+    final qCtrl = TextEditingController();
+    final optCtrls = [TextEditingController(), TextEditingController()];
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Buat Polling'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: qCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Pertanyaan',
+                    hintText: 'Mis. Mau belajar apa malam ini?',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ...List.generate(
+                  optCtrls.length,
+                  (i) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: TextField(
+                      controller: optCtrls[i],
+                      decoration: InputDecoration(
+                        labelText: 'Opsi ${i + 1}',
+                      ),
+                    ),
+                  ),
+                ),
+                if (optCtrls.length < 5)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () =>
+                          setDlg(() => optCtrls.add(TextEditingController())),
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text('Tambah opsi (maks 5)'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Kirim'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final question = qCtrl.text.trim();
+    final options =
+        optCtrls.map((c) => c.text.trim()).where((s) => s.isNotEmpty).toList();
+    qCtrl.dispose();
+    for (final c in optCtrls) {
+      c.dispose();
+    }
+    if (created != true) return;
+    if (question.isEmpty || options.length < 2) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Isi pertanyaan dan minimal 2 pilihan jawaban.'),
+        ),
+      );
+      return;
+    }
+    try {
+      final msg = await _sharedSocialService.sendMessage(
+        widget.session,
+        roomId: widget.room.id,
+        content: question,
+        messageType: 'poll',
+        pollData: {'question': question, 'options': options},
+      );
+      if (!mounted) return;
+      setState(() => _messages.add(msg));
+      _scrollToBottom();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _castVote(String messageId, int optionIndex) async {
+    try {
+      await _sharedSocialService.castPollVote(
+        widget.session,
+        messageId: messageId,
+        optionIndex: optionIndex,
+      );
+      await _fetchExtras(_messages);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _toggleReaction(String messageId, String emoji) async {
+    final already = _reactions.any(
+      (r) =>
+          r.messageId == messageId &&
+          r.userId == widget.session.userId &&
+          r.emoji == emoji,
+    );
+    try {
+      await _sharedSocialService.toggleReaction(
+        widget.session,
+        messageId: messageId,
+        emoji: emoji,
+        remove: already,
+      );
+      await _fetchExtras(_messages);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _togglePin(SocialMessage m) async {
+    try {
+      final updated =
+          await _sharedSocialService.togglePinMessage(widget.session, m.id);
+      if (!mounted) return;
+      setState(() {
+        final idx = _messages.indexWhere((x) => x.id == m.id);
+        if (idx != -1) _messages[idx] = updated;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            updated.isPinned ? 'Pesan disematkan!' : 'Sematan dilepas.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _startVoiceRecording() async {
+    if (_recording || _uploading) return;
+    try {
+      final ok = await _recorder.hasPermission();
+      if (!ok) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Izin mikrofon ditolak. Aktifkan di Pengaturan HP.'),
+          ),
+        );
+        return;
+      }
+      final filePath =
+          '${Directory.systemTemp.path}/studycode_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 64000),
+        path: filePath,
+      );
+      _recordCancelled = false;
+      _recordSeconds = 0;
+      setState(() => _recording = true);
+      _recordTimer?.cancel();
+      _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() => _recordSeconds++);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mulai rekam: $e')),
+      );
+    }
+  }
+
+  Future<void> _finishVoiceRecording({required bool send}) async {
+    _recordTimer?.cancel();
+    _recordTimer = null;
+    _recordCancelled = !send;
+    final dur = _recordSeconds;
+    setState(() => _recording = false);
+    try {
+      final path = await _recorder.stop();
+      if (_recordCancelled || path == null || path.isEmpty) return;
+      final file = File(path);
+      if (!await file.exists()) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) return;
+      if (bytes.length > _maxChatFileBytes) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Rekaman terlalu besar (maks 10 MB).')),
+        );
+        return;
+      }
+      setState(() => _uploading = true);
+      final name = 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      final storagePath = '${widget.session.userId}/${widget.room.id}_$name';
+      final url = await _sharedSocialService.uploadStorageFile(
+        widget.session,
+        bucket: 'chat-attachments',
+        path: storagePath,
+        bytes: bytes,
+        contentType: 'audio/mp4',
+      );
+      final msg = await _sharedSocialService.sendMessage(
+        widget.session,
+        roomId: widget.room.id,
+        content: 'Pesan suara',
+        messageType: 'voice',
+        attachmentUrl: url,
+        attachmentName: name,
+        attachmentType: 'audio',
+        audioDuration: dur,
+        replyToId: _replyTo?.id,
+      );
+      try {
+        await file.delete();
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        _messages.add(msg);
+        _uploading = false;
+        _replyTo = null;
+      });
+      _scrollToBottom();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _uploading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal kirim voice note: $e')),
+      );
+    }
+  }
+
+  Future<void> _toggleVoicePlayback(SocialMessage m) async {
+    final url = m.attachmentUrl;
+    if (url == null || url.isEmpty) return;
+    try {
+      if (_playingMsgId == m.id) {
+        await _audioPlayer.pause();
+        setState(() => _playingMsgId = null);
+        return;
+      }
+      await _audioPlayer.stop();
+      setState(() {
+        _playingMsgId = m.id;
+        _audioPos = Duration.zero;
+        _audioDur = Duration(seconds: m.audioDuration ?? 0);
+      });
+      await _audioPlayer.play(UrlSource(url));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _playingMsgId = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memutar audio: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final room = widget.room;
     final peer = room.peerProfile;
+    final pinnedMsg = _messages.where((x) => x.isPinned).lastOrNull;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -1900,16 +2307,26 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Panggilan Suara',
+            onPressed: () => _startCall(false),
+            icon: const Icon(Icons.call_rounded, size: 20),
+          ),
+          IconButton(
+            tooltip: 'Video Call',
+            onPressed: () => _startCall(true),
+            icon: const Icon(Icons.videocam_rounded, size: 22),
+          ),
           if (room.isGroup && room.inviteCode != null)
             Padding(
-              padding: const EdgeInsets.only(right: 10),
+              padding: const EdgeInsets.only(right: 8),
               child: ActionChip(
                 avatar: const Icon(Icons.copy_rounded, size: 13),
                 label: Text(
                   room.inviteCode!,
                   style: const TextStyle(
                     fontFamily: 'monospace',
-                    fontSize: 11,
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1925,6 +2342,39 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
       ),
       body: Column(
         children: [
+          if (pinnedMsg != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              color: AppColors.amber.withValues(alpha: dark ? 0.14 : 0.16),
+              child: Row(
+                children: [
+                  const Icon(Icons.push_pin_rounded,
+                      size: 14, color: AppColors.amber),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      pinnedMsg.isPoll
+                          ? 'Polling: ${pinnedMsg.pollData?['question'] ?? ''}'
+                          : (pinnedMsg.isVoice
+                              ? 'Pesan suara'
+                              : (pinnedMsg.content.isNotEmpty
+                                  ? pinnedMsg.content
+                                  : (pinnedMsg.attachmentName ?? 'Lampiran'))),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 11.5, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => _togglePin(pinnedMsg),
+                    child: const Icon(Icons.close_rounded,
+                        size: 16, color: AppColors.muted),
+                  ),
+                ],
+              ),
+            ),
           if (_uploading)
             Container(
               width: double.infinity,
@@ -2098,7 +2548,11 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
                                         ),
                                       ),
                                     ),
-                                  if (m.isFileAttachment)
+                                  if (m.isVoice && m.hasAttachment)
+                                    _buildVoiceBubble(m, isMe),
+                                  if (m.isPoll)
+                                    _buildPollBubble(m, isMe, dark),
+                                  if (m.isFileAttachment && !m.isVoice)
                                     Container(
                                       margin: const EdgeInsets.only(bottom: 6),
                                       padding: const EdgeInsets.symmetric(
@@ -2240,7 +2694,9 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
                                         ],
                                       ),
                                     )
-                                  else if (m.content.isNotEmpty)
+                                  else if (!m.isPoll &&
+                                      !m.isVoice &&
+                                      m.content.isNotEmpty)
                                     Padding(
                                       padding: EdgeInsets.only(
                                           top: m.isProgress ? 4 : 0),
@@ -2257,11 +2713,38 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
                                         ),
                                       ),
                                     ),
+                                  _buildReactionPills(m, isMe),
                                   const SizedBox(height: 4),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.end,
+                                  Wrap(
+                                    spacing: 7,
+                                    runSpacing: 4,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    alignment: WrapAlignment.end,
                                     children: [
+                                      ..._quickEmojis.map(
+                                        (em) => InkWell(
+                                          onTap: () =>
+                                              _toggleReaction(m.id, em),
+                                          child: Text(em,
+                                              style: const TextStyle(
+                                                  fontSize: 12)),
+                                        ),
+                                      ),
+                                      InkWell(
+                                        onTap: () => _togglePin(m),
+                                        child: Icon(
+                                          m.isPinned
+                                              ? Icons.push_pin_rounded
+                                              : Icons.push_pin_outlined,
+                                          size: 13,
+                                          color: m.isPinned
+                                              ? AppColors.amber
+                                              : (isMe && !m.isProgress
+                                                  ? Colors.white70
+                                                  : AppColors.muted),
+                                        ),
+                                      ),
                                       InkWell(
                                         onTap: () =>
                                             setState(() => _replyTo = m),
@@ -2273,8 +2756,7 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
                                               : AppColors.muted,
                                         ),
                                       ),
-                                      if (isMe) ...[
-                                        const SizedBox(width: 8),
+                                      if (isMe)
                                         InkWell(
                                           onTap: () => _confirmDelete(m),
                                           child: Icon(
@@ -2285,8 +2767,6 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
                                                 : AppColors.muted,
                                           ),
                                         ),
-                                      ],
-                                      const SizedBox(width: 8),
                                       Text(
                                         m.timeLabel,
                                         style: TextStyle(
@@ -2296,8 +2776,7 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
                                               : AppColors.muted,
                                         ),
                                       ),
-                                      if (isMe) ...[
-                                        const SizedBox(width: 3),
+                                      if (isMe)
                                         Icon(
                                           m.isRead
                                               ? Icons.done_all_rounded
@@ -2307,7 +2786,6 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
                                               ? const Color(0xFF7DD3FC)
                                               : Colors.white60,
                                         ),
-                                      ],
                                     ],
                                   ),
                                 ],
@@ -2363,66 +2841,340 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
                         ],
                       ),
                     ),
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Lampirkan gambar / file (≤ 10 MB)',
-                        onPressed:
-                            _uploading ? null : _pickAndUploadAttachment,
-                        icon: const Icon(Icons.attach_file_rounded,
-                            color: AppColors.muted),
-                      ),
-                      IconButton(
-                        tooltip: _composeType == 'code'
-                            ? 'Mode Teks'
-                            : 'Kirim Blok Kode',
-                        onPressed: () => setState(() => _composeType =
-                            _composeType == 'code' ? 'text' : 'code'),
-                        icon: Icon(
-                          Icons.code_rounded,
-                          color: _composeType == 'code'
-                              ? AppColors.sky
-                              : AppColors.muted,
+                  if (_recording)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.rose.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.rose.withValues(alpha: 0.4),
                         ),
                       ),
-                      Expanded(
-                        child: TextField(
-                          controller: _inputCtrl,
-                          minLines: 1,
-                          maxLines: _composeType == 'code' ? 6 : 4,
-                          style: _composeType == 'code'
-                              ? const TextStyle(
-                                  fontFamily: 'monospace', fontSize: 12)
-                              : null,
-                          decoration: InputDecoration(
-                            hintText: _composeType == 'code'
-                                ? 'Tempel potongan kode...'
-                                : 'Tulis pesan...',
-                            fillColor: Theme.of(context).cardColor,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.fiber_manual_record_rounded,
+                              color: AppColors.rose, size: 16),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Merekam ${_fmtDur(_recordSeconds)}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontFamily: 'monospace',
+                              fontSize: 12.5,
+                            ),
                           ),
-                        ),
+                          const Spacer(),
+                          TextButton(
+                            onPressed: () =>
+                                _finishVoiceRecording(send: false),
+                            child: const Text('Batal'),
+                          ),
+                          FilledButton.icon(
+                            onPressed: () => _finishVoiceRecording(send: true),
+                            icon: const Icon(Icons.send_rounded, size: 15),
+                            label: const Text('Kirim'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.mint,
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      MagneticButton(
-                        borderRadius: 24,
-                        child: IconButton.filled(
+                    )
+                  else
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Lampirkan gambar / file (≤ 10 MB)',
+                          visualDensity: VisualDensity.compact,
                           onPressed:
-                              (_sending || _uploading) ? null : _send,
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.indigo,
-                            foregroundColor: Colors.white,
-                          ),
-                          icon: const Icon(Icons.send_rounded, size: 19),
+                              _uploading ? null : _pickAndUploadAttachment,
+                          icon: const Icon(Icons.attach_file_rounded,
+                              color: AppColors.muted, size: 20),
                         ),
-                      ),
-                    ],
-                  ),
+                        IconButton(
+                          tooltip: 'Buat Polling',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _uploading ? null : _openCreatePollDialog,
+                          icon: const Icon(Icons.poll_outlined,
+                              color: AppColors.muted, size: 20),
+                        ),
+                        IconButton(
+                          tooltip: _composeType == 'code'
+                              ? 'Mode Teks'
+                              : 'Kirim Blok Kode',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => setState(() => _composeType =
+                              _composeType == 'code' ? 'text' : 'code'),
+                          icon: Icon(
+                            Icons.code_rounded,
+                            size: 20,
+                            color: _composeType == 'code'
+                                ? AppColors.sky
+                                : AppColors.muted,
+                          ),
+                        ),
+                        Expanded(
+                          child: TextField(
+                            controller: _inputCtrl,
+                            minLines: 1,
+                            maxLines: _composeType == 'code' ? 6 : 4,
+                            style: _composeType == 'code'
+                                ? const TextStyle(
+                                    fontFamily: 'monospace', fontSize: 12)
+                                : null,
+                            decoration: InputDecoration(
+                              hintText: _composeType == 'code'
+                                  ? 'Tempel potongan kode...'
+                                  : 'Tulis pesan...',
+                              fillColor: Theme.of(context).cardColor,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          tooltip: 'Rekam Voice Note',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _uploading ? null : _startVoiceRecording,
+                          icon: const Icon(Icons.mic_rounded,
+                              color: AppColors.muted, size: 21),
+                        ),
+                        const SizedBox(width: 2),
+                        MagneticButton(
+                          borderRadius: 24,
+                          child: IconButton.filled(
+                            onPressed:
+                                (_sending || _uploading) ? null : _send,
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppColors.indigo,
+                              foregroundColor: Colors.white,
+                            ),
+                            icon: const Icon(Icons.send_rounded, size: 19),
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildVoiceBubble(SocialMessage m, bool isMe) {
+    final playing = _playingMsgId == m.id;
+    final durMs = playing && _audioDur.inMilliseconds > 0
+        ? _audioDur.inMilliseconds
+        : (m.audioDuration ?? 0) * 1000;
+    final posMs = playing ? _audioPos.inMilliseconds : 0;
+    final ratio = durMs > 0 ? (posMs / durMs).clamp(0.0, 1.0) : 0.0;
+    final label = playing
+        ? _fmtDur(_audioPos.inSeconds)
+        : _fmtDur(m.audioDuration ?? 0);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: () => _toggleVoicePlayback(m),
+            child: CircleAvatar(
+              radius: 16,
+              backgroundColor: isMe ? Colors.white24 : AppColors.indigo,
+              child: Icon(
+                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                color: Colors.white,
+                size: 19,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 120,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LinearProgressIndicator(
+                  value: ratio,
+                  minHeight: 4,
+                  borderRadius: BorderRadius.circular(4),
+                  backgroundColor: Colors.white24,
+                  valueColor:
+                      const AlwaysStoppedAnimation<Color>(AppColors.sky),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Voice Note • $label',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: isMe ? Colors.white70 : AppColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPollBubble(SocialMessage m, bool isMe, bool dark) {
+    final question = (m.pollData?['question'] ?? m.content).toString();
+    final rawOpts = m.pollData?['options'];
+    final options = rawOpts is List
+        ? rawOpts.map((e) => e.toString()).toList()
+        : <String>[];
+    final votes = _pollVotes.where((v) => v.messageId == m.id).toList();
+    final total = votes.length;
+    final myVote =
+        votes.where((v) => v.userId == widget.session.userId).firstOrNull;
+    return SizedBox(
+      width: 235,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'POLLING',
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.amber,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            question,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: isMe ? Colors.white : null,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...List.generate(options.length, (idx) {
+            final cnt = votes.where((v) => v.optionIndex == idx).length;
+            final pct = total > 0 ? ((cnt / total) * 100).round() : 0;
+            final picked = myVote?.optionIndex == idx;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: InkWell(
+                onTap: () => _castVote(m.id, idx),
+                borderRadius: BorderRadius.circular(9),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: picked
+                          ? AppColors.mint
+                          : (isMe ? Colors.white30 : AppColors.line),
+                    ),
+                    color: picked
+                        ? AppColors.mint.withValues(alpha: 0.22)
+                        : Colors.black.withValues(alpha: dark ? 0.2 : 0.06),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${picked ? '✓ ' : ''}${options[idx]}',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: isMe ? Colors.white : null,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '$pct% ($cnt)',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontFamily: 'monospace',
+                              color: isMe ? Colors.white70 : AppColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      LinearProgressIndicator(
+                        value: total > 0 ? cnt / total : 0,
+                        minHeight: 3,
+                        borderRadius: BorderRadius.circular(3),
+                        backgroundColor: Colors.white12,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          picked ? AppColors.mint : AppColors.sky,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+          Text(
+            '$total suara',
+            style: TextStyle(
+              fontSize: 10,
+              color: isMe ? Colors.white70 : AppColors.muted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReactionPills(SocialMessage m, bool isMe) {
+    final msgReacts = _reactions.where((r) => r.messageId == m.id).toList();
+    if (msgReacts.isEmpty) return const SizedBox.shrink();
+    final pills = <Widget>[];
+    for (final em in _quickEmojis) {
+      final list = msgReacts.where((r) => r.emoji == em).toList();
+      if (list.isEmpty) continue;
+      final mine = list.any((r) => r.userId == widget.session.userId);
+      pills.add(
+        InkWell(
+          onTap: () => _toggleReaction(m.id, em),
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: mine
+                  ? AppColors.indigo.withValues(alpha: 0.45)
+                  : Colors.black.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: mine ? Colors.white54 : Colors.white24,
+              ),
+            ),
+            child: Text(
+              '$em ${list.length}',
+              style: TextStyle(
+                fontSize: 10.5,
+                color: isMe ? Colors.white : null,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    if (pills.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 5),
+      child: Wrap(spacing: 4, runSpacing: 4, children: pills),
     );
   }
 }

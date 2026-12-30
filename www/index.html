@@ -1265,6 +1265,31 @@
         flex-direction: column;
       }
       #notifPanel.hidden { display: none !important; }
+    #socialProfileModal.hidden,
+    #socialGroupModal.hidden,
+    #socialShareModal.hidden,
+    #socialPollModal.hidden,
+    #socialCallModal.hidden,
+    #mediaLightbox.hidden,
+    #settingsModal.hidden,
+    #editTodoModal.hidden,
+    #cmdPaletteModal.hidden {
+      display: none !important;
+      pointer-events: none !important;
+    }
+    #socialCallModal:not(.hidden) {
+      display: flex !important;
+      pointer-events: auto !important;
+      z-index: 9990 !important;
+    }
+    #socialCallModal button,
+    #socialProfileModal button,
+    #socialGroupModal button,
+    #socialShareModal button,
+    #socialPollModal button {
+      pointer-events: auto !important;
+      cursor: pointer;
+    }
       #notifList { max-height: 52dvh !important; }
       .md-content pre { max-width: 100%; }
       .md-content table { max-width: 100%; }
@@ -3008,6 +3033,135 @@
 
   <!-- In-App Reminder Popup Container (pengingat persisten) -->
   <div id="reminderToastContainer" class="fixed top-16 right-4 z-[55] w-[calc(100vw-2rem)] max-w-sm space-y-2.5 pointer-events-none"></div>
+
+  <!-- Social Modals -->
+<div id="socialProfileModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm place-items-center p-4">
+  <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 class="text-sm font-bold text-white">Edit Profil Sosial</h3>
+      <button type="button" id="socialProfileCloseBtn" onclick="window.closeSocialModal && window.closeSocialModal('socialProfileModal')" class="text-slate-400 hover:text-white text-sm">✕</button>
+    </div>
+    <form id="socialProfileForm" class="space-y-3">
+      <div class="flex items-center gap-3 pb-2 border-b border-slate-800">
+        <div id="socialProfAvatarPreview" class="w-14 h-14 rounded-2xl bg-indigo-600 text-white font-bold text-base grid place-items-center shrink-0 overflow-hidden">SC</div>
+        <div class="min-w-0 flex-1 space-y-1">
+          <input id="socialProfAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+          <button type="button" id="socialProfUploadBtn" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">📷 Ganti Foto (≤ 2 MB)</button>
+          <p id="socialProfUploadStatus" class="text-[10px] text-slate-400">JPG, PNG, atau WebP maks 2 MB.</p>
+        </div>
+      </div>
+      <div>
+        <label class="text-[11px] text-slate-400 block mb-1">Username (unik, huruf kecil/angka/_)</label>
+        <input id="socialProfUsername" type="text" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div>
+        <label class="text-[11px] text-slate-400 block mb-1">Nama Tampilan</label>
+        <input id="socialProfDisplayName" type="text" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div>
+        <label class="text-[11px] text-slate-400 block mb-1">Bio Singkat</label>
+        <input id="socialProfBio" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div>
+        <label class="text-[11px] text-slate-400 block mb-1">Warna Avatar</label>
+        <select id="socialProfColor" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500">
+          <option value="#6366f1">Indigo</option>
+          <option value="#0ea5e9">Sky Blue</option>
+          <option value="#10b981">Emerald</option>
+          <option value="#f59e0b">Amber</option>
+          <option value="#ec4899">Pink</option>
+          <option value="#8b5cf6">Violet</option>
+        </select>
+      </div>
+      <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2.5 rounded-xl transition">Simpan Profil</button>
+    </form>
+  </div>
+</div>
+
+<div id="socialGroupModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm place-items-center p-4">
+  <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 id="socialGroupModalTitle" class="text-sm font-bold text-white">Buat Grup Belajar</h3>
+      <button type="button" id="socialGroupCloseBtn" onclick="window.closeSocialModal && window.closeSocialModal('socialGroupModal')" class="text-slate-400 hover:text-white text-sm">✕</button>
+    </div>
+    <form id="socialGroupForm" class="space-y-3">
+      <div>
+        <label id="socialGroupInputLabel" class="text-[11px] text-slate-400 block mb-1">Nama Grup</label>
+        <input id="socialGroupInput" type="text" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+      </div>
+      <button id="socialGroupSubmitBtn" type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2.5 rounded-xl transition">Buat Grup</button>
+    </form>
+  </div>
+</div>
+
+<div id="socialShareModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm place-items-center p-4">
+  <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+    <div class="flex items-center justify-between">
+      <h3 id="socialShareTitle" class="text-sm font-bold text-white">Bagikan ke Teman</h3>
+      <button type="button" id="socialShareCloseBtn" onclick="window.closeSocialModal && window.closeSocialModal('socialShareModal')" class="text-slate-400 hover:text-white text-sm">✕</button>
+    </div>
+    <pre id="socialSharePreview" class="max-h-28 overflow-auto rounded-xl bg-slate-950 border border-slate-800 p-2.5 font-mono text-[10.5px] text-slate-300 whitespace-pre-wrap break-words"></pre>
+    <p class="text-[11px] text-slate-400">Pilih teman atau grup tujuan:</p>
+    <div id="socialShareRoomList" class="max-h-56 overflow-y-auto space-y-1.5"></div>
+  </div>
+</div>
+
+<!-- Create Poll Modal -->
+<div id="socialPollModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm place-items-center p-4">
+  <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+    <div class="flex items-center justify-between">
+      <h3 class="text-sm font-bold text-white">📊 Buat Polling di Chat</h3>
+      <button type="button" id="socialPollCloseBtn" onclick="window.closeSocialModal && window.closeSocialModal('socialPollModal')" class="text-slate-400 hover:text-white text-sm">✕</button>
+    </div>
+    <form id="socialPollForm" class="space-y-2.5">
+      <div>
+        <label class="text-[11px] text-slate-400 block mb-1">Pertanyaan Polling</label>
+        <input id="socialPollQuestion" type="text" required placeholder="mis. Mau belajar topik apa malam ini?" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div id="socialPollOptionsWrap" class="space-y-1.5">
+        <label class="text-[11px] text-slate-400 block">Pilihan Jawaban (2–5 opsi)</label>
+        <input type="text" data-poll-opt required placeholder="Opsi 1" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+        <input type="text" data-poll-opt required placeholder="Opsi 2" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+      </div>
+      <button type="button" id="socialPollAddOptBtn" class="text-[11px] text-indigo-300 hover:text-indigo-200 font-medium">+ Tambah Pilihan (maks 5)</button>
+      <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2.5 rounded-xl transition">Kirim Polling</button>
+    </form>
+  </div>
+</div>
+
+<!-- WebRTC Audio / Video Call Overlay -->
+<div id="socialCallModal" class="hidden fixed inset-0 z-[9990] pointer-events-none bg-slate-950/92 backdrop-blur-md flex-col items-center justify-between p-4 sm:p-6">
+  <div class="w-full max-w-4xl flex items-center justify-between gap-3">
+    <div class="min-w-0">
+      <p id="socialCallPeerName" class="text-base sm:text-lg font-bold text-white truncate">Panggilan StudyCode</p>
+      <p id="socialCallStatus" class="text-xs text-indigo-300">Menghubungkan...</p>
+    </div>
+    <span id="socialCallTimer" class="hidden font-mono text-xs px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">00:00</span>
+  </div>
+
+  <div class="flex-1 w-full max-w-4xl my-4 relative flex items-center justify-center">
+    <div id="socialRemoteVideos" class="w-full h-full min-h-[260px] grid gap-3 place-items-center grid-cols-1">
+      <div id="socialCallAudioPlaceholder" class="text-center space-y-2">
+        <div class="w-24 h-24 rounded-3xl bg-indigo-600/30 border border-indigo-400/40 mx-auto grid place-items-center text-4xl">📞</div>
+        <p class="text-xs text-slate-400">Menunggu peserta bergabung...</p>
+      </div>
+    </div>
+    <video id="socialLocalVideo" autoplay muted playsinline class="hidden pointer-events-none absolute bottom-3 right-3 w-28 sm:w-40 aspect-video object-cover rounded-xl border-2 border-indigo-400/70 shadow-2xl bg-slate-900"></video>
+  </div>
+
+  <div id="socialCallError" class="hidden mb-2 text-xs text-rose-300 bg-rose-950/70 border border-rose-500/40 px-3.5 py-2 rounded-xl max-w-lg text-center"></div>
+
+  <div id="socialIncomingCallBtns" class="hidden relative z-[9995] pointer-events-auto items-center gap-4">
+    <button type="button" id="socialCallRejectBtn" onclick="window.rejectCall && window.rejectCall()" class="px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold shadow-lg transition">✕ Tolak</button>
+    <button type="button" id="socialCallAcceptBtn" onclick="window.acceptCall && window.acceptCall()" class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-lg transition">✓ Terima</button>
+  </div>
+
+  <div id="socialActiveCallBtns" class="relative z-[9995] pointer-events-auto flex items-center gap-3 flex-wrap justify-center">
+    <button type="button" id="socialCallMuteBtn" onclick="window.toggleMute && window.toggleMute()" class="px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold transition">🎤 Mute</button>
+    <button type="button" id="socialCallCamBtn" onclick="window.toggleCam && window.toggleCam()" class="hidden px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold transition">📹 Matikan Kamera</button>
+    <button type="button" id="socialCallEndBtn" onclick="window.endCall && window.endCall()" class="px-5 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-lg transition">📵 Akhiri Panggilan</button>
+  </div>
+</div>
 
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] space-y-2 pointer-events-none"></div>
@@ -9957,14 +10111,21 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       if (!silent) showError('');
       try {
         await ensureMyProfile();
-        const [frRes, rmRes] = await Promise.all([
+        const [frRes, memMineRes] = await Promise.all([
           sb.from('friendships').select('*').or(`requester_id.eq.${state.user.id},addressee_id.eq.${state.user.id}`).order('created_at', { ascending: false }),
-          sb.from('chat_rooms').select('*').order('created_at', { ascending: false })
+          sb.from('chat_members').select('room_id').eq('user_id', state.user.id)
         ]);
         if (frRes.error) throw frRes.error;
-        if (rmRes.error) throw rmRes.error;
+        if (memMineRes.error) throw memMineRes.error;
         state.friendships = frRes.data || [];
-        state.rooms = rmRes.data || [];
+        const myRoomIds = [...new Set((memMineRes.data || []).map((m) => m.room_id).filter(Boolean))];
+        if (myRoomIds.length) {
+          const rmRes = await sb.from('chat_rooms').select('*').in('id', myRoomIds).order('created_at', { ascending: false });
+          if (rmRes.error) throw rmRes.error;
+          state.rooms = rmRes.data || [];
+        } else {
+          state.rooms = [];
+        }
         const peerIds = state.friendships.map((f) => f.requester_id === state.user.id ? f.addressee_id : f.requester_id);
         await fetchProfilesByIds(peerIds);
         const directRoomIds = state.rooms.filter((r) => !r.is_group).map((r) => r.id);
@@ -10471,6 +10632,42 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       refreshHeaderNotifBadge();
     };
 
+    const getActiveUserId = async () => {
+      if (state.user?.id) return state.user.id;
+      if (!sb) return null;
+      const { data } = await sb.auth.getUser();
+      if (data?.user) { state.user = data.user; return data.user.id; }
+      return null;
+    };
+
+    const ensureRoomMembership = async (roomId) => {
+      const uid = await getActiveUserId();
+      if (!sb || !uid || !roomId) return false;
+      const check = await sb.from('chat_members').select('room_id').eq('room_id', roomId).eq('user_id', uid).maybeSingle();
+      if (check.data?.room_id) return true;
+      const ins = await sb.from('chat_members').insert({ room_id: roomId, user_id: uid });
+      if (!ins.error || ins.error.code === '23505') return true;
+      console.warn('ensureRoomMembership warning:', ins.error.message);
+      return false;
+    };
+
+    const insertMessageSafe = async (payload) => {
+      const uid = await getActiveUserId();
+      if (!sb || !uid) throw new Error('Sesi login tidak ditemukan. Silakan masuk ulang.');
+      const roomId = payload.room_id || state.activeRoom?.id;
+      if (!roomId) throw new Error('Pilih ruang chat terlebih dahulu.');
+      await ensureRoomMembership(roomId);
+      const safePayload = { ...payload, room_id: roomId, sender_id: uid };
+      const { data, error } = await sb.from('messages').insert(safePayload).select('*').single();
+      if (error) {
+        if (/row-level security/i.test(error.message || '')) {
+          throw new Error('Ditolak RLS Supabase (tabel messages). Pastikan akunmu sudah menjadi anggota grup dan jalankan SQL 20261230_studycode_social_fix_rls.sql di SQL Editor Supabase.');
+        }
+        throw error;
+      }
+      return data;
+    };
+
     const openRoom = async (room) => {
       if (!sb || !room) return;
       state.activeRoom = room;
@@ -10498,6 +10695,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       const box = $('socialMessagesList');
       if (box) box.innerHTML = `<p class="text-xs text-slate-400 text-center py-10">Memuat pesan...</p>`;
       try {
+        await ensureRoomMembership(room.id);
         const { data, error } = await sb.from('messages').select('*').eq('room_id', room.id).order('created_at', { ascending: true }).limit(200);
         if (error) throw error;
         state.messages = data || [];
@@ -10745,31 +10943,101 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       openCallOverlay(`${payload.fromName || 'Teman'} (${payload.roomName || 'Chat'})`, isVideo ? 'Video Call Masuk...' : 'Panggilan Suara Masuk...', true, isVideo);
     };
     const endWebRtcCall = (notifyPeer = true) => {
-      if (notifyPeer && state.callChannel && state.user) {
-        try { void state.callChannel.send({ type: 'broadcast', event: 'call-hangup', payload: { from: state.user.id } }); } catch {}
-      }
-      if (state.callTimer) { clearInterval(state.callTimer); state.callTimer = null; }
-      $('socialCallTimer')?.classList.add('hidden');
-      if (state.localStream) {
-        state.localStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
-        state.localStream = null;
-      }
-      Object.values(state.peers).forEach((pc) => { try { pc.close(); } catch {} });
-      state.peers = {};
-      if (state.callChannel && sb) { try { sb.removeChannel(state.callChannel); } catch {} state.callChannel = null; }
+      const m = $('socialCallModal');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+      try {
+        if (notifyPeer && state.callChannel && state.user) {
+          void state.callChannel.send({ type: 'broadcast', event: 'call-hangup', payload: { from: state.user.id } });
+        }
+      } catch {}
+      try {
+        if (state.callTimer) { clearInterval(state.callTimer); state.callTimer = null; }
+        $('socialCallTimer')?.classList.add('hidden');
+      } catch {}
+      try {
+        if (state.localStream) {
+          state.localStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+          state.localStream = null;
+        }
+      } catch {}
+      try {
+        Object.values(state.peers).forEach((pc) => { try { pc.close(); } catch {} });
+        state.peers = {};
+      } catch {}
+      try {
+        if (state.callChannel && sb) { sb.removeChannel(state.callChannel); state.callChannel = null; }
+      } catch {}
       state.callActive = false;
       state.callRoomId = null;
       state.pendingOffer = null;
-      const lv = $('socialLocalVideo');
-      if (lv) { lv.srcObject = null; lv.classList.add('hidden'); }
-      const rv = $('socialRemoteVideos');
-      if (rv) {
-        rv.querySelectorAll('[id^="remote-wrap-"]').forEach((n) => n.remove());
-      }
-      $('socialCallAudioPlaceholder')?.classList.remove('hidden');
-      const m = $('socialCallModal');
-      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+      try {
+        const lv = $('socialLocalVideo');
+        if (lv) { lv.srcObject = null; lv.classList.add('hidden'); }
+        const rv = $('socialRemoteVideos');
+        if (rv) rv.querySelectorAll('[id^="remote-wrap-"]').forEach((n) => n.remove());
+        $('socialCallAudioPlaceholder')?.classList.remove('hidden');
+        showCallError('');
+      } catch {}
     };
+
+    const toggleCallMute = () => {
+      if (!state.localStream) return;
+      state.callMuted = !state.callMuted;
+      state.localStream.getAudioTracks().forEach((t) => { t.enabled = !state.callMuted; });
+      if ($('socialCallMuteBtn')) $('socialCallMuteBtn').textContent = state.callMuted ? '🔇 Unmute' : '🎤 Mute';
+    };
+    const toggleCallCam = () => {
+      if (!state.localStream) return;
+      state.callCamOff = !state.callCamOff;
+      state.localStream.getVideoTracks().forEach((t) => { t.enabled = !state.callCamOff; });
+      if ($('socialCallCamBtn')) $('socialCallCamBtn').textContent = state.callCamOff ? '📷 Nyalakan Kamera' : '📹 Matikan Kamera';
+    };
+    const acceptIncomingCall = async () => {
+      const offerInfo = state.pendingOffer;
+      if (!offerInfo || !sb || !state.user) return;
+      const isVideo = offerInfo.callType === 'video';
+      state.callActive = true;
+      state.callType = offerInfo.callType || 'audio';
+      $('socialIncomingCallBtns')?.classList.add('hidden');
+      $('socialIncomingCallBtns')?.classList.remove('flex');
+      $('socialActiveCallBtns')?.classList.remove('hidden');
+      if ($('socialCallStatus')) $('socialCallStatus').textContent = 'Menghubungkan...';
+      try {
+        await acquireLocalMedia(isVideo);
+        const ch = ensureCallChannel(offerInfo.roomId);
+        setTimeout(() => {
+          void ch.send({ type: 'broadcast', event: 'call-accept', payload: { from: state.user.id } });
+        }, 400);
+      } catch (err) {
+        showCallError(err?.name === 'NotAllowedError' ? 'Izin mikrofon/kamera ditolak.' : (err?.message || 'Gagal menjawab panggilan.'));
+      }
+    };
+    const rejectIncomingCall = () => {
+      try {
+        if (state.pendingOffer?.roomId && sb) {
+          const ch = sb.channel(`studycode-call-${state.pendingOffer.roomId}`);
+          ch.subscribe((st) => {
+            if (st === 'SUBSCRIBED') {
+              void ch.send({ type: 'broadcast', event: 'call-reject', payload: { from: state.user?.id, name: state.myProfile?.display_name || 'Teman' } });
+              setTimeout(() => { try { sb.removeChannel(ch); } catch {} }, 1000);
+            }
+          });
+        }
+      } catch {}
+      endWebRtcCall(false);
+    };
+    const closeSocialModal = (id) => {
+      const el = $(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex', 'grid'); }
+    };
+
+    // Expose globals for inline onclick safety
+    window.endCall = () => endWebRtcCall(true);
+    window.toggleMute = toggleCallMute;
+    window.toggleCam = toggleCallCam;
+    window.acceptCall = () => { void acceptIncomingCall(); };
+    window.rejectCall = rejectIncomingCall;
+    window.closeSocialModal = closeSocialModal;
 
     const bindEvents = () => {
       $('socialErrorClose')?.addEventListener('click', () => showError(''));
@@ -10795,54 +11063,9 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         } catch (err) { showError(err?.message || 'Gagal melepas sematan.'); }
       });
 
-      // Audio / Video Call controls
+      // Audio / Video Call controls (overlay buttons use window.* onclick to avoid double firing)
       $('socialAudioCallBtn')?.addEventListener('click', () => void startWebRtcCall(false));
       $('socialVideoCallBtn')?.addEventListener('click', () => void startWebRtcCall(true));
-      $('socialCallEndBtn')?.addEventListener('click', () => endWebRtcCall(true));
-      $('socialCallRejectBtn')?.addEventListener('click', () => {
-        if (state.pendingOffer?.roomId && sb) {
-          const ch = sb.channel(`studycode-call-${state.pendingOffer.roomId}`);
-          ch.subscribe((st) => {
-            if (st === 'SUBSCRIBED') {
-              void ch.send({ type: 'broadcast', event: 'call-reject', payload: { from: state.user?.id, name: state.myProfile?.display_name || 'Teman' } });
-              setTimeout(() => { try { sb.removeChannel(ch); } catch {} }, 1000);
-            }
-          });
-        }
-        endWebRtcCall(false);
-      });
-      $('socialCallAcceptBtn')?.addEventListener('click', async () => {
-        const offerInfo = state.pendingOffer;
-        if (!offerInfo || !sb || !state.user) return;
-        const isVideo = offerInfo.callType === 'video';
-        state.callActive = true;
-        state.callType = offerInfo.callType || 'audio';
-        $('socialIncomingCallBtns')?.classList.add('hidden');
-        $('socialIncomingCallBtns')?.classList.remove('flex');
-        $('socialActiveCallBtns')?.classList.remove('hidden');
-        if ($('socialCallStatus')) $('socialCallStatus').textContent = 'Menghubungkan...';
-        try {
-          await acquireLocalMedia(isVideo);
-          const ch = ensureCallChannel(offerInfo.roomId);
-          setTimeout(() => {
-            void ch.send({ type: 'broadcast', event: 'call-accept', payload: { from: state.user.id } });
-          }, 400);
-        } catch (err) {
-          showCallError(err?.name === 'NotAllowedError' ? 'Izin mikrofon/kamera ditolak.' : (err?.message || 'Gagal menjawab panggilan.'));
-        }
-      });
-      $('socialCallMuteBtn')?.addEventListener('click', () => {
-        if (!state.localStream) return;
-        state.callMuted = !state.callMuted;
-        state.localStream.getAudioTracks().forEach((t) => { t.enabled = !state.callMuted; });
-        $('socialCallMuteBtn').textContent = state.callMuted ? '🔇 Unmute' : '🎤 Mute';
-      });
-      $('socialCallCamBtn')?.addEventListener('click', () => {
-        if (!state.localStream) return;
-        state.callCamOff = !state.callCamOff;
-        state.localStream.getVideoTracks().forEach((t) => { t.enabled = !state.callCamOff; });
-        $('socialCallCamBtn').textContent = state.callCamOff ? '📷 Nyalakan Kamera' : '📹 Matikan Kamera';
-      });
 
       // Poll modal
       $('socialPollOpenBtn')?.addEventListener('click', () => {
@@ -10873,14 +11096,12 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         const options = [...document.querySelectorAll('[data-poll-opt]')].map((el) => el.value.trim()).filter(Boolean);
         if (!question || options.length < 2) { showError('Isi pertanyaan dan minimal 2 pilihan jawaban.'); return; }
         try {
-          const { data, error } = await sb.from('messages').insert({
+          const data = await insertMessageSafe({
             room_id: state.activeRoom.id,
-            sender_id: state.user.id,
             content: question,
             message_type: 'poll',
             poll_data: { question, options }
-          }).select('*').single();
-          if (error) throw error;
+          });
           if (data && !state.messages.some((m) => m.id === data.id)) { state.messages.push(data); renderMessages(); }
           $('socialPollForm').reset();
           $('socialPollModal')?.classList.add('hidden');
@@ -10926,9 +11147,8 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
             try {
               const path = `${state.user.id}/${state.activeRoom.id}_${file.name}`;
               const url = await uploadFileToBucket('chat-attachments', path, file);
-              const { data, error } = await sb.from('messages').insert({
+              const data = await insertMessageSafe({
                 room_id: state.activeRoom.id,
-                sender_id: state.user.id,
                 content: 'Pesan suara',
                 message_type: 'voice',
                 attachment_url: url,
@@ -10936,8 +11156,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
                 attachment_type: 'audio',
                 audio_duration: dur,
                 reply_to_id: state.replyTo?.id || null
-              }).select('*').single();
-              if (error) throw error;
+              });
               state.replyTo = null;
               renderReplyBar();
               if (data && !state.messages.some((m) => m.id === data.id)) { state.messages.push(data); renderMessages(); }
@@ -11096,8 +11315,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
             attachment_type: attType,
             reply_to_id: state.replyTo?.id || null
           };
-          const { data, error } = await sb.from('messages').insert(payload).select('*').single();
-          if (error) throw error;
+          const data = await insertMessageSafe(payload);
           if (input) input.value = '';
           state.replyTo = null;
           renderReplyBar();
@@ -11175,8 +11393,8 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
             const { data: rpcRoom, error } = await sb.rpc('create_group_room', { p_name: rawVal });
             if (error) throw error;
             const roomId = typeof rpcRoom === 'string' ? rpcRoom : rpcRoom?.id;
-            $('socialGroupModal').classList.add('hidden');
-            $('socialGroupModal').classList.remove('grid');
+            if (roomId) await ensureRoomMembership(roomId);
+            closeSocialModal('socialGroupModal');
             notify('Grup belajar dibuat!', 'success');
             await loadSocialData(true);
             const room = state.rooms.find((r) => r.id === roomId) || (rpcRoom && typeof rpcRoom === 'object' ? rpcRoom : null);
@@ -11215,8 +11433,8 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           }
 
           const roomId = typeof joinedRoom === 'string' ? joinedRoom : joinedRoom?.id;
-          $('socialGroupModal').classList.add('hidden');
-          $('socialGroupModal').classList.remove('grid');
+          if (roomId) await ensureRoomMembership(roomId);
+          closeSocialModal('socialGroupModal');
           notify(`Berhasil bergabung ke "${joinedRoom?.name || 'grup belajar'}"!`, 'success');
           await loadSocialData(true);
           const room = state.rooms.find((r) => r.id === roomId) || (joinedRoom && typeof joinedRoom === 'object' ? joinedRoom : null);
@@ -11266,14 +11484,12 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         const btn = $('socialSendBtn');
         if (btn) btn.disabled = true;
         try {
-          const { data, error } = await sb.from('messages').insert({
+          const data = await insertMessageSafe({
             room_id: state.activeRoom.id,
-            sender_id: state.user.id,
             content,
             message_type: state.msgType,
             reply_to_id: state.replyTo?.id || null
-          }).select('*').single();
-          if (error) throw error;
+          });
           if (input) input.value = '';
           state.replyTo = null;
           renderReplyBar();
@@ -11427,13 +11643,11 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         const shareBtn = e.target.closest('[data-social-share-room]');
         if (shareBtn && state.pendingShare && sb && state.user) {
           try {
-            const { error } = await sb.from('messages').insert({
+            await insertMessageSafe({
               room_id: shareBtn.dataset.socialShareRoom,
-              sender_id: state.user.id,
               content: state.pendingShare.content,
               message_type: state.pendingShare.messageType
             });
-            if (error) throw error;
             $('socialShareModal').classList.add('hidden');
             $('socialShareModal').classList.remove('grid');
             state.pendingShare = null;
@@ -11459,7 +11673,11 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       });
     };
 
-    bindEvents();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bindEvents);
+    } else {
+      bindEvents();
+    }
 
     window.StudyCodeSocial = {
       onAuthChanged(user) {
@@ -11540,133 +11758,5 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
   })();
 </script>
 
-<!-- Social Modals -->
-<div id="socialProfileModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm place-items-center p-4">
-  <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-    <div class="flex items-center justify-between">
-      <h3 class="text-sm font-bold text-white">Edit Profil Sosial</h3>
-      <button type="button" id="socialProfileCloseBtn" class="text-slate-400 hover:text-white text-sm">✕</button>
-    </div>
-    <form id="socialProfileForm" class="space-y-3">
-      <div class="flex items-center gap-3 pb-2 border-b border-slate-800">
-        <div id="socialProfAvatarPreview" class="w-14 h-14 rounded-2xl bg-indigo-600 text-white font-bold text-base grid place-items-center shrink-0 overflow-hidden">SC</div>
-        <div class="min-w-0 flex-1 space-y-1">
-          <input id="socialProfAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
-          <button type="button" id="socialProfUploadBtn" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">📷 Ganti Foto (≤ 2 MB)</button>
-          <p id="socialProfUploadStatus" class="text-[10px] text-slate-400">JPG, PNG, atau WebP maks 2 MB.</p>
-        </div>
-      </div>
-      <div>
-        <label class="text-[11px] text-slate-400 block mb-1">Username (unik, huruf kecil/angka/_)</label>
-        <input id="socialProfUsername" type="text" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
-      </div>
-      <div>
-        <label class="text-[11px] text-slate-400 block mb-1">Nama Tampilan</label>
-        <input id="socialProfDisplayName" type="text" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
-      </div>
-      <div>
-        <label class="text-[11px] text-slate-400 block mb-1">Bio Singkat</label>
-        <input id="socialProfBio" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
-      </div>
-      <div>
-        <label class="text-[11px] text-slate-400 block mb-1">Warna Avatar</label>
-        <select id="socialProfColor" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500">
-          <option value="#6366f1">Indigo</option>
-          <option value="#0ea5e9">Sky Blue</option>
-          <option value="#10b981">Emerald</option>
-          <option value="#f59e0b">Amber</option>
-          <option value="#ec4899">Pink</option>
-          <option value="#8b5cf6">Violet</option>
-        </select>
-      </div>
-      <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2.5 rounded-xl transition">Simpan Profil</button>
-    </form>
-  </div>
-</div>
-
-<div id="socialGroupModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm place-items-center p-4">
-  <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-    <div class="flex items-center justify-between">
-      <h3 id="socialGroupModalTitle" class="text-sm font-bold text-white">Buat Grup Belajar</h3>
-      <button type="button" id="socialGroupCloseBtn" class="text-slate-400 hover:text-white text-sm">✕</button>
-    </div>
-    <form id="socialGroupForm" class="space-y-3">
-      <div>
-        <label id="socialGroupInputLabel" class="text-[11px] text-slate-400 block mb-1">Nama Grup</label>
-        <input id="socialGroupInput" type="text" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
-      </div>
-      <button id="socialGroupSubmitBtn" type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2.5 rounded-xl transition">Buat Grup</button>
-    </form>
-  </div>
-</div>
-
-<div id="socialShareModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm place-items-center p-4">
-  <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-    <div class="flex items-center justify-between">
-      <h3 id="socialShareTitle" class="text-sm font-bold text-white">Bagikan ke Teman</h3>
-      <button type="button" id="socialShareCloseBtn" class="text-slate-400 hover:text-white text-sm">✕</button>
-    </div>
-    <pre id="socialSharePreview" class="max-h-28 overflow-auto rounded-xl bg-slate-950 border border-slate-800 p-2.5 font-mono text-[10.5px] text-slate-300 whitespace-pre-wrap break-words"></pre>
-    <p class="text-[11px] text-slate-400">Pilih teman atau grup tujuan:</p>
-    <div id="socialShareRoomList" class="max-h-56 overflow-y-auto space-y-1.5"></div>
-  </div>
-</div>
-
-<!-- Create Poll Modal -->
-<div id="socialPollModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm place-items-center p-4">
-  <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-    <div class="flex items-center justify-between">
-      <h3 class="text-sm font-bold text-white">📊 Buat Polling di Chat</h3>
-      <button type="button" id="socialPollCloseBtn" class="text-slate-400 hover:text-white text-sm">✕</button>
-    </div>
-    <form id="socialPollForm" class="space-y-2.5">
-      <div>
-        <label class="text-[11px] text-slate-400 block mb-1">Pertanyaan Polling</label>
-        <input id="socialPollQuestion" type="text" required placeholder="mis. Mau belajar topik apa malam ini?" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
-      </div>
-      <div id="socialPollOptionsWrap" class="space-y-1.5">
-        <label class="text-[11px] text-slate-400 block">Pilihan Jawaban (2–5 opsi)</label>
-        <input type="text" data-poll-opt required placeholder="Opsi 1" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
-        <input type="text" data-poll-opt required placeholder="Opsi 2" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
-      </div>
-      <button type="button" id="socialPollAddOptBtn" class="text-[11px] text-indigo-300 hover:text-indigo-200 font-medium">+ Tambah Pilihan (maks 5)</button>
-      <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2.5 rounded-xl transition">Kirim Polling</button>
-    </form>
-  </div>
-</div>
-
-<!-- WebRTC Audio / Video Call Overlay -->
-<div id="socialCallModal" class="hidden fixed inset-0 z-[60] bg-slate-950/92 backdrop-blur-md flex-col items-center justify-between p-4 sm:p-6">
-  <div class="w-full max-w-4xl flex items-center justify-between gap-3">
-    <div class="min-w-0">
-      <p id="socialCallPeerName" class="text-base sm:text-lg font-bold text-white truncate">Panggilan StudyCode</p>
-      <p id="socialCallStatus" class="text-xs text-indigo-300">Menghubungkan...</p>
-    </div>
-    <span id="socialCallTimer" class="hidden font-mono text-xs px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">00:00</span>
-  </div>
-
-  <div class="flex-1 w-full max-w-4xl my-4 relative flex items-center justify-center">
-    <div id="socialRemoteVideos" class="w-full h-full min-h-[260px] grid gap-3 place-items-center grid-cols-1">
-      <div id="socialCallAudioPlaceholder" class="text-center space-y-2">
-        <div class="w-24 h-24 rounded-3xl bg-indigo-600/30 border border-indigo-400/40 mx-auto grid place-items-center text-4xl">📞</div>
-        <p class="text-xs text-slate-400">Menunggu peserta bergabung...</p>
-      </div>
-    </div>
-    <video id="socialLocalVideo" autoplay muted playsinline class="hidden absolute bottom-3 right-3 w-28 sm:w-40 aspect-video object-cover rounded-xl border-2 border-indigo-400/70 shadow-2xl bg-slate-900"></video>
-  </div>
-
-  <div id="socialCallError" class="hidden mb-2 text-xs text-rose-300 bg-rose-950/70 border border-rose-500/40 px-3.5 py-2 rounded-xl max-w-lg text-center"></div>
-
-  <div id="socialIncomingCallBtns" class="hidden items-center gap-4">
-    <button type="button" id="socialCallRejectBtn" class="px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold shadow-lg transition">✕ Tolak</button>
-    <button type="button" id="socialCallAcceptBtn" class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-lg transition">✓ Terima</button>
-  </div>
-
-  <div id="socialActiveCallBtns" class="flex items-center gap-3 flex-wrap justify-center">
-    <button type="button" id="socialCallMuteBtn" class="px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold transition">🎤 Mute</button>
-    <button type="button" id="socialCallCamBtn" class="hidden px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold transition">📹 Matikan Kamera</button>
-    <button type="button" id="socialCallEndBtn" class="px-5 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-lg transition">📵 Akhiri Panggilan</button>
-  </div>
-</div>
 </body>
 </html>

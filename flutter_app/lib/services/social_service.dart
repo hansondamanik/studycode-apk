@@ -410,6 +410,24 @@ class SocialService {
     return rooms;
   }
 
+  Future<List<String>> fetchRoomMemberIds(
+    AuthSession session,
+    String roomId,
+  ) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/chat_members'
+      '?room_id=eq.${Uri.encodeQueryComponent(roomId)}'
+      '&user_id=neq.${Uri.encodeQueryComponent(session.userId)}'
+      '&select=user_id',
+    );
+    final res = await _client.get(uri, headers: _headers(session));
+    if (res.statusCode < 200 || res.statusCode >= 300) return [];
+    return _parseList(res.body)
+        .map((e) => (e['user_id'] ?? '').toString())
+        .where((id) => id.isNotEmpty)
+        .toList();
+  }
+
   Future<ChatRoom> openDirectRoom(
     AuthSession session,
     String targetUserId,

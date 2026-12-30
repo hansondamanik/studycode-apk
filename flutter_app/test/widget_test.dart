@@ -680,5 +680,51 @@ void main() {
     expect(notif.isRead, isFalse);
     expect(notif.relatedId, 'r2');
     expect(notif.timeLabel, 'Baru saja');
+
+    final pollMsg = SocialMessage.fromJson({
+      'id': 'm4',
+      'room_id': 'r2',
+      'sender_id': 'u1',
+      'content': 'Topik malam ini?',
+      'message_type': 'poll',
+      'poll_data': {
+        'question': 'Topik malam ini?',
+        'options': ['Algoritma', 'Bahasa C'],
+      },
+      'is_pinned': true,
+      'created_at': '2026-12-30T04:10:00Z',
+    });
+    expect(pollMsg.isPoll, isTrue);
+    expect(pollMsg.isPinned, isTrue);
+
+    final vote = PollVote.fromJson({
+      'id': 'v1',
+      'message_id': 'm4',
+      'user_id': 'u2',
+      'option_index': 1,
+    });
+    expect(vote.optionIndex, 1);
+
+    final reaction = MessageReaction.fromJson({
+      'id': 'rx1',
+      'message_id': 'm4',
+      'user_id': 'u2',
+      'emoji': '🔥',
+    });
+    expect(reaction.emoji, '🔥');
+
+    final voiceMsg = SocialMessage.fromJson({
+      'id': 'm5',
+      'room_id': 'r2',
+      'sender_id': 'u1',
+      'content': 'Pesan suara',
+      'message_type': 'voice',
+      'attachment_url': 'https://example.com/voice.m4a',
+      'attachment_type': 'audio',
+      'audio_duration': 18,
+      'created_at': '2026-12-30T04:12:00Z',
+    });
+    expect(voiceMsg.isVoice, isTrue);
+    expect(voiceMsg.audioDuration, 18);
   });
 }

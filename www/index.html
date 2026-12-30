@@ -9545,6 +9545,117 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     return data;
   }
 
+  async function saveCloudRow(payload, userId, newRevision) {
+    const latestAllowed = newRevision ? Date.parse(newRevision) + 1 : 0;
+    const row = {
+      user_id: userId,
+      payload,
+      updated_at: new Date(Math.max(Date.now(), latestAllowed)).toISOString()
+    };
+
+    if (newRevision) {
+      const { data, error } = await sb
+        .from(CLOUD_DATA_TABLE)
+        .update({ payload, updated_at: row.updated_at })
+        .eq('user_id', userId)
+        .eq('updated_at', newRevision)
+        .select('updated_at')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) {
+        const conflictError = new Error('SYNC_CONFLICT');
+        conflictError.isConflict = true;
+        throw conflictError;
+      }
+      return data.updated_at;
+    }
+
+    const { data, error } = await sb
+      .from(CLOUD_DATA_TABLE)
+      .insert(row)
+      .select('updated_at')
+      .single();
+    if (error) {
+      if (error.code === '23505') {
+        const conflictError = new Error('SYNC_CONFLICT');
+        conflictError.isConflict = true;
+        throw conflictError;
+      }
+      throw error;
+    }
+    return data.updated_at;
+  }
+
+  async function buildCloudPayload(
+    userId = currentUser?.id,
+    previousAttachments = cloudPayload?.attachments || []
+  ) {
+    if (!userId) throw new Error('Sesi akun tidak ditemukan.');
+
+    const localStorageData = collectLocalStorage(userId, userId, true);
+    const bridge = window.StudyCodeBridge;
+    if (!bridge?.exportNoteAttachments) {
+      throw new Error('Fungsi ekspor lampiran belum tersedia.');
+    }
+
+    const { files: localFiles, missingIds } =
+      await bridge.exportNoteAttachments({ allowMissing: true });
+    const previousAttachmentList = Array.isArray(previousAttachments)
+      ? previousAttachments
+      : [];
+    const previousById = new Map(
+      previousAttachmentList.map((item) => [item.id, item])
+    );
+    const uploadedPaths = [];
+    const attachments = [];
+
+    try {
+      for (const file of localFiles) {
+        const path = attachmentPath(userId, file.id);
+        if (!previousById.has(file.id)) {
+          const blob = base64ToBlob(file.data, file.type);
+          const { error } = await sb.storage.from(CLOUD_FILE_BUCKET).upload(path, blob, {
+            contentType: file.type || 'application/octet-stream',
+            upsert: true
+          });
+          if (error) throw error;
+          uploadedPaths.push(path);
+        }
+        attachments.push({
+          id: file.id,
+          name: file.name,
+          type: file.type || '',
+          size: Number(file.size) || 0
+        });
+      }
+
+      missingIds.forEach((id) => {
+        if (previousById.has(id)) {
+          attachments.push(previousById.get(id));
+        } else {
+          console.warn('Lampiran lokal tidak ditemukan dan dilewati saat sinkronisasi:', id);
+        }
+      });
+    } catch (error) {
+      await removeNewCloudFiles(uploadedPaths);
+      throw error;
+    }
+
+    return {
+      payload: {
+        version: 2,
+        localStorage: localStorageData,
+        attachments,
+        syncMeta: {
+          updatedAt: Date.now(),
+          keys: readSyncMeta(userId)
+        }
+      },
+      uploadedPaths
+    };
+  }
+  window.buildCloudPayload = buildCloudPayload;
+
   async function removeNewCloudFiles(paths) {
     if (!paths.length) return;
     const { error } = await sb.storage.from(CLOUD_FILE_BUCKET).remove(paths);

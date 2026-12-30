@@ -1,93 +1,101 @@
-# StudyCode AI
+# 🚀 StudyCode AI
 
-Aplikasi manajemen belajar dan produktivitas berbasis web (Single-Page App) serta Android (Capacitor) yang dilengkapi autentikasi akun, sinkronisasi cloud menggunakan **Supabase**, serta asisten belajar interaktif.
+**StudyCode AI** adalah aplikasi produktivitas belajar berbasis web, Android (Capacitor & Flutter) yang dirancang untuk membantu manajemen tugas, fokus belajar, latihan pemrograman, dan kolaborasi antar teman dalam satu platform.
 
-## Live Demo
-Aplikasi versi web dapat diakses langsung melalui GitHub Pages:
-[https://hansondamanik.github.io/studycode-apk/](https://hansondamanik.github.io/studycode-apk/)
+🌐 **Live Demo:** [https://hansondamanik.github.io/studycode-apk/](https://hansondamanik.github.io/studycode-apk/)
 
-## Preview / Screenshots
+---
 
+## 📸 Preview Aplikasi
 
 | Tampilan Desktop | Tampilan Mobile |
 | :---: | :---: |
-| <img src="docs/desktop-preview.png" width="600" alt="Desktop Preview" /> | <img src="docs/mobile-preview.jpeg" width="240" alt="Mobile Preview" /> |
+| ![Desktop Preview](docs/desktop-preview.png) | ![Mobile Preview](docs/mobile-preview.jpeg) |
 
-## Fitur Utama
-- **Manajemen Tugas & Jadwal:** Daftar tugas (*To-Do & Prioritas*), label/tag kategori, serta dukungan jadwal berulang (*daily/weekly*).
-- **Mode Tampilan:** Mendukung tema *Dark Mode* dan *Light Mode* yang responsif untuk perangkat mobile maupun desktop.
-- **Autentikasi & Sinkronisasi Cloud:** Registrasi dan login pengguna menggunakan **Supabase Auth** dengan pemisahan data antar-pengguna (*Row-Level Security*).
-- **Fitur Belajar Interaktif:** Akses cepat ke ruang belajar seperti *Chat AI Bebas* dan *Lab Coding*.
-- **Multi-Platform:** Dapat dijalankan sebagai Web App (PWA / Install Site as an App di Windows) maupun dibungkus menjadi APK Android melalui **Capacitor**.
+---
 
-## Teknologi yang Digunakan
-- **Frontend:** HTML, CSS, JavaScript (`www/index.html`)
-- **Backend & Database:** Supabase (Auth & Cloud Sync)
-- **Mobile:** Capacitor (Android) and a Flutter-native app in `flutter_app/`
-- **Deployment:** GitHub Actions & GitHub Pages (otomatis deploy dari folder `./www`)
+## ✨ Fitur Utama
 
-## Struktur Proyek
-```text
-studycode-apk/
-├── .github/workflows/   # Konfigurasi GitHub Actions untuk deploy GitHub Pages
-├── android/             # Proyek Android hasil sinkronisasi Capacitor
-├── flutter_app/         # Aplikasi mobile Flutter native (versi awal)
-├── docs/                # Aset dokumentasi & screenshot untuk README (opsional)
-├── supabase/migrations/ # Skema migrasi database Supabase
-├── www/                 # Source code utama web app (index.html)
-├── capacitor.config.json
-├── package.json
-└── README.md
+### 📚 Produktivitas & Belajar
+- **Manajemen Tugas (To-Do List):** Tambah, tandai selesai, beri tag, dan atur tugas berulang (harian/mingguan).
+- **Timer Pomodoro:** Bantu jaga fokus belajar dengan pencatatan sesi otomatis.
+- **Catatan & Target Belajar:** Simpan rangkuman materi dan pantau progres studi.
+- **Dark & Light Mode:** Tampilan responsif yang nyaman di mata untuk layar HP maupun desktop.
+
+### 💻 Lab Coding & AI Assistant
+- **Multi-Bahasa Pemrograman:** Mendukung penulisan dan latihan kode termasuk **Bahasa C (`.c`)** lengkap dengan *starter code*, *syntax highlighting*, dan simulasi/eksekusi output.
+- **Chat AI Bebas:** Asisten AI terintegrasi untuk berdiskusi materi, debugging kode, dan membantu proses belajar.
+
+### 👥 Fitur Teman, Komunitas & Chat Real-time
+- **Profil & Foto Profil:** Kustomisasi nama tampilan, bio, status belajar (*Online / Sedang Fokus*), dan unggah foto profil (disimpan di Supabase Storage).
+- **Tambah & Daftar Teman:** Cari pengguna berdasarkan `username`, kirim/terima permintaan pertemanan, dan pantau status teman.
+- **Chat 1-on-1 & Grup Belajar:** Ruang obrolan *real-time* menggunakan **Supabase Realtime** dengan dukungan kode undangan (*invite code*), balasan pesan (*reply*), dan indikator belum dibaca.
+- **Kirim Gambar & File:** Bagikan gambar (dengan *preview*), dokumen PDF/TXT, maupun file kode (`.c`, `.py`, `.js`, `.html`) langsung di dalam chat.
+- **Notifikasi In-App:** Ikon lonceng dengan *badge* jumlah notifikasi *real-time*, *toast* pesan masuk, dan dukungan notifikasi browser.
+
+### ☁️ Cloud Sync & Autentikasi
+- **Login & Register:** Setiap pengguna memiliki ruang kerja terpisah dan aman.
+- **Sinkronisasi Cloud:** Data tugas, riwayat Pomodoro, catatan, pesan, dan lampiran tersinkronisasi otomatis melalui **Supabase** (Auth, PostgreSQL, RLS, Realtime, & Storage).
+
+---
+
+## 🛠️ Teknologi yang Digunakan
+
+- **Frontend Web:** HTML5, CSS3, Tailwind CSS, Vanilla JavaScript
+- **Mobile Packaging & App:** Capacitor (Android APK) & Flutter/Dart
+- **Backend & Database:** Supabase (PostgreSQL, Auth, Row Level Security, Realtime, Storage)
+- **Deployment:** GitHub Pages
+
+---
+
+## 🚀 Cara Menjalankan Secara Lokal
+
+### 1. Clone Repositori
+```bash
+git clone [https://github.com/hansondamanik/studycode-apk.git](https://github.com/hansondamanik/studycode-apk.git)
+cd studycode-apk
 ```
 
-## Konfigurasi Supabase
-Aplikasi ini menggunakan Supabase untuk autentikasi pengguna dan sinkronisasi data cloud. Untuk menjalankan dengan proyek Supabase milikmu sendiri:
+### 2. Menjalankan Versi Web
+Buka file `www/index.html` langsung di browser, atau gunakan ekstensi **Live Server** di VS Code.
+
+### 3. Sinkronisasi ke Android (Capacitor)
+```powershell
+npx cap sync android
+npx cap run android
+```
+Atau build APK debug melalui Android Studio / Gradle:
+```powershell
+cd android
+.\gradlew.bat assembleDebug
+```
+
+### 4. Menjalankan Versi Flutter (Opsional)
+Jika menggunakan folder proyek Flutter:
+```powershell
+flutter pub get
+flutter run
+```
+Untuk membuat APK versi *release* yang lebih ringan:
+```powershell
+flutter build apk --release --split-per-abi
+```
+
+---
+
+## ⚙️ Konfigurasi Supabase
+
+Untuk menjalankan fitur cloud, autentikasi, dan chat secara penuh di proyek Supabase kamu sendiri:
 1. Buat proyek baru di [Supabase](https://supabase.com/).
-2. Jalankan skema SQL yang ada di dalam folder `supabase/migrations/` melalui menu **SQL Editor** di dashboard Supabase.
-3. Pastikan **Row-Level Security (RLS)** aktif pada tabel data pengguna agar setiap akun hanya dapat mengakses datanya masing-masing.
-4. Sesuaikan nilai `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` pada file `www/index.html` dengan kredensial proyekmu.
+2. Jalankan skema SQL untuk tabel `user_workspaces`, `studycode_user_data`, `profiles`, `friendships`, `chat_rooms`, `chat_members`, `messages`, dan `notifications` beserta aturan **Row Level Security (RLS)**.
+3. Buat bucket Storage bernama **`avatars`** dan **`chat-attachments`**.
+4. Aktifkan **Supabase Realtime** pada tabel `messages`, `friendships`, dan `notifications`.
+5. Sesuaikan `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` di dalam kode aplikasi.
 
-## Cara Menjalankan & Build Lokal
-1. **Clone repositori:**
-   ```bash
-   git clone [https://github.com/hansondamanik/studycode-apk.git](https://github.com/hansondamanik/studycode-apk.git)
-   cd studycode-apk
-   ```
-2. **Install dependensi:**
-   ```bash
-   npm install
-   ```
-3. **Sinkronisasi ke Android (Capacitor):**
-   ```bash
-   npx cap sync android
-   ```
-4. **Build APK Debug (melalui terminal):**
-   ```powershell
-   cd android
-   .\gradlew.bat assembleDebug
-   ```
+---
 
-### Menjalankan aplikasi Flutter
+## 👤 Pengembang
 
-Aplikasi Flutter native tersedia terpisah di folder `flutter_app/` agar tidak
-mengubah proyek Android Capacitor. Platform Android sudah disiapkan di
-`flutter_app/android/` dengan fitur utama:
-- Dashboard progres mingguan & streak belajar
-- To-Do & Prioritas dengan label/tag, sub-tugas, dan jadwal berulang (`daily`/`weekly`/`monthly`)
-- Penyimpanan lokal offline-first (`shared_preferences`)
-- Timer Pomodoro & Flashcard (*spaced repetition*)
-- Chat AI Bebas & Lab Coding (*Snippet Vault*) menggunakan Gemini API / Backend Proxy
-- Catatan dengan pencarian & filter kategori
-- Autentikasi & sinkronisasi cloud **Supabase** (`studycode_user_data`, kompatibel dengan versi web)
-- Tema Dark Mode & Light Mode
-
-Ikuti [panduan Flutter](./flutter_app/README.md) untuk menjalankan atau membangun APK debug.
-
-## Roadmap / Pengembangan Selanjutnya
-- [ ] Menambahkan screenshot demo aplikasi pada folder `docs/`
-- [ ] Dukungan notifikasi pengingat tugas (*push notification*)
-- [ ] Peningkatan mode *offline-first* dengan sinkronisasi otomatis saat kembali online
-- [ ] Publikasi file APK siap pakai melalui halaman **GitHub Releases**
-
-## Kontributor
-- **Hanson Timothy Damanik** ([@hansondamanik](https://github.com/hansondamanik))
+**Hanson Timothy Damanik**
+- GitHub: [@hansondamanik](https://github.com/hansondamanik)
+- Instagram: [@hanson.dmk](https://instagram.com/hanson.dmk)

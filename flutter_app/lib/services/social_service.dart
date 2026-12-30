@@ -1,0 +1,600 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+import '../models/social_models.dart';
+import '../models/study_models.dart';
+import 'app_config.dart';
+
+class SocialException implements Exception {
+  SocialException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class SocialService {
+  SocialService({http.Client? client}) : _client = client ?? http.Client();
+
+  final http.Client _client;
+
+  Map<String, String> _headers(AuthSession session, {String? prefer}) {
+    return {
+      'apikey': AppConfig.supabasePublishableKey,
+      'Authorization': 'Bearer ${session.accessToken}',
+      'Content-Type': 'application/json',
+      if (prefer != null) 'Prefer': prefer,
+    };
+  }
+
+  void _ensureOk(http.Response res) {
+    if (res.statusCode >= 200 && res.statusCode < 300) return;
+    String msg = '';
+    String code = '';
+    try {
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map) {
+        msg = (decoded['message'] ?? decoded['error'] ?? decoded['details'] ?? '')
+            .toString();
+        code = (decoded['code'] ?? '').toString();
+      }
+    } catch (_) {}
+    final lower = msg.toLowerCase();
+    if (code == 'PGRST205' ||
+        code == '42P01' ||
+        lower.contains('could not find the table')) {
+      throw SocialException(
+        'Tabel fitur sosial belum dibuat. Jalankan SQL supabase/migrations/20261230_studycode_social.sql di SQL Editor Supabase.',
+      );
+    }
+    if (code == '23505' || lower.contains('duplicate key')) {
+      throw SocialException('Data sudah ada (username atau permintaan duplikat).');
+    }
+    if (code == '42501' || lower.contains('row-level security')) {
+      throw SocialException(
+        'Akses ditolak oleh RLS Supabase. Pastikan migration SQL sosial v1 & v2 sudah dijalankan.',
+      );
+    }
+    if (code == '42703' || lower.contains('column') && lower.contains('does not exist')) {
+      throw SocialException(
+        'Kolom database belum lengkap. Jalankan SQL supabase/migrations/20261230_studycode_social_v2.sql di Supabase.',
+      );
+    }
+    if (msg.isNotEmpty) throw SocialException(msg);
+    throw SocialException('Permintaan gagal (HTTP ${res.statusCode}).');
+  }
+
+  List<Map<String, dynamic>> _parseList(String body) {
+    if (body.trim().isEmpty) return [];
+    final decoded = jsonDecode(body);
+    if (decoded is! List) return [];
+    return decoded
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  // ---------------- PROFILES ----------------
+
+  Future<UserProfile> ensureMyProfile(AuthSession session) async {
+    final existing = await getProfileById(session, session.userId);
+    if (existing != null) return existing;
+
+    final baseRaw = session.email.split('@').first.toLowerCase();
+    var cleaned = baseRaw.replaceAll(RegExp(r'[^a-z0-9_]'), '_');
+    if (cleaned.length < 3) cleaned = 'user_$cleaned';
+    if (cleaned.length > 22) cleaned = cleaned.substring(0, 22);
+    final shortId = session.userId.replaceAll('-', '');
+    final suffix = shortId.length >= 6 ? shortId.substring(0, 6) : shortId;
+    final username = '${cleaned}_$suffix';
+
+    final uri = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/profiles');
+    final res = await _client.post(
+      uri,
+      headers: _headers(
+        session,
+        prefer: 'resolution=merge-duplicates,return=representation',
+      ),
+      body: jsonEncode({
+        'id': session.userId,
+        'username': username,
+        'display_name': baseRaw.isEmpty ? 'Pelajar' : baseRaw,
+        'avatar_color': '#6366f1',
+        'status': 'online',
+      }),
+    );
+    _ensureOk(res);
+    final list = _parseList(res.body);
+    if (list.isNotEmpty) return UserProfile.fromJson(list.first);
+    return UserProfile(
+      id: session.userId,
+      username: username,
+      displayName: baseRaw,
+    );
+  }
+
+  Future<UserProfile?> getProfileById(
+    AuthSession session,
+    String userId,
+  ) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/profiles'
+      '?id=eq.${Uri.encodeQueryComponent(userId)}&select=*',
+    );
+    final res = await _client.get(uri, headers: _headers(session));
+    _ensureOk(res);
+    final list = _parseList(res.body);
+    return list.isEmpty ? null : UserProfile.fromJson(list.first);
+  }
+
+  Future<Map<String, UserProfile>> getProfilesByIds(
+    AuthSession session,
+    Iterable<String> ids,
+  ) async {
+    final unique = ids.where((e) => e.trim().isNotEmpty).toSet().toList();
+    if (unique.isEmpty) return {};
+    final filter = unique.map((id) => '"$id"').join(',');
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/profiles'
+      '?id=in.($filter)&select=*',
+    );
+    final res = await _client.get(uri, headers: _headers(session));
+    _ensureOk(res);
+    final map = <String, UserProfile>{};
+    for (final row in _parseList(res.body)) {
+      final p = UserProfile.fromJson(row);
+      map[p.id] = p;
+    }
+    return map;
+  }
+
+  Future<UserProfile> updateMyProfile(
+    AuthSession session, {
+    required String username,
+    required String displayName,
+    required String bio,
+    required String avatarColor,
+    required String status,
+    String? avatarUrl,
+  }) async {
+    final cleanUsername =
+        username.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]'), '');
+    if (cleanUsername.length < 3 || cleanUsername.length > 32) {
+      throw SocialException(
+        'Username harus 3–32 karakter (huruf kecil, angka, atau underscore).',
+      );
+    }
+
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/profiles'
+      '?id=eq.${Uri.encodeQueryComponent(session.userId)}',
+    );
+    final payload = <String, dynamic>{
+      'username': cleanUsername,
+      'display_name': displayName.trim(),
+      'bio': bio.trim(),
+      'avatar_color': avatarColor,
+      'status': status,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    if (avatarUrl != null) {
+      payload['avatar_url'] = avatarUrl;
+    }
+    final res = await _client.patch(
+      uri,
+      headers: _headers(session, prefer: 'return=representation'),
+      body: jsonEncode(payload),
+    );
+    _ensureOk(res);
+    final list = _parseList(res.body);
+    if (list.isEmpty) {
+      throw SocialException('Profil tidak ditemukan.');
+    }
+    return UserProfile.fromJson(list.first);
+  }
+
+  Future<String> uploadStorageFile(
+    AuthSession session, {
+    required String bucket,
+    required String path,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    final safePath = path
+        .split('/')
+        .map(Uri.encodeComponent)
+        .join('/');
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/storage/v1/object/$bucket/$safePath',
+    );
+    final res = await _client.post(
+      uri,
+      headers: {
+        'apikey': AppConfig.supabasePublishableKey,
+        'Authorization': 'Bearer ${session.accessToken}',
+        'Content-Type': contentType,
+        'x-upsert': 'true',
+      },
+      body: bytes,
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      String detail = '';
+      try {
+        final d = jsonDecode(res.body);
+        if (d is Map) detail = (d['message'] ?? d['error'] ?? '').toString();
+      } catch (_) {}
+      if (detail.toLowerCase().contains('bucket not found')) {
+        throw SocialException(
+          'Bucket Storage "$bucket" belum dibuat. Jalankan SQL v2 atau buat bucket di Supabase Storage.',
+        );
+      }
+      throw SocialException(
+        detail.isNotEmpty
+            ? 'Gagal upload: $detail'
+            : 'Gagal upload file (HTTP ${res.statusCode}).',
+      );
+    }
+    return '${AppConfig.supabaseUrl}/storage/v1/object/public/$bucket/$safePath';
+  }
+
+  Future<void> touchLastSeen(AuthSession session) async {
+    try {
+      final uri = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/profiles'
+        '?id=eq.${Uri.encodeQueryComponent(session.userId)}',
+      );
+      await _client.patch(
+        uri,
+        headers: _headers(session),
+        body: jsonEncode({
+          'last_seen': DateTime.now().toUtc().toIso8601String(),
+        }),
+      );
+    } catch (_) {
+      // Non-blocking heartbeat.
+    }
+  }
+
+  Future<void> updateMyStatus(AuthSession session, String status) async {
+    try {
+      final uri = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/profiles'
+        '?id=eq.${Uri.encodeQueryComponent(session.userId)}',
+      );
+      await _client.patch(
+        uri,
+        headers: _headers(session),
+        body: jsonEncode({
+          'status': status,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }),
+      );
+    } catch (_) {
+      // Non-blocking status sync.
+    }
+  }
+
+  Future<List<UserProfile>> searchProfiles(
+    AuthSession session,
+    String query,
+  ) async {
+    final q = query.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_ ]'), '');
+    if (q.isEmpty) return [];
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/profiles'
+      '?id=neq.${Uri.encodeQueryComponent(session.userId)}'
+      '&or=(username.ilike.*${Uri.encodeQueryComponent(q)}*,display_name.ilike.*${Uri.encodeQueryComponent(q)}*)'
+      '&limit=20&select=*',
+    );
+    final res = await _client.get(uri, headers: _headers(session));
+    _ensureOk(res);
+    return _parseList(res.body).map(UserProfile.fromJson).toList();
+  }
+
+  // ---------------- FRIENDSHIPS ----------------
+
+  Future<List<Friendship>> fetchFriendships(AuthSession session) async {
+    final me = Uri.encodeQueryComponent(session.userId);
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/friendships'
+      '?or=(requester_id.eq.$me,addressee_id.eq.$me)'
+      '&order=created_at.desc&select=*',
+    );
+    final res = await _client.get(uri, headers: _headers(session));
+    _ensureOk(res);
+    return _parseList(res.body).map(Friendship.fromJson).toList();
+  }
+
+  Future<void> sendFriendRequest(
+    AuthSession session,
+    String addresseeId,
+  ) async {
+    final uri = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/friendships');
+    final res = await _client.post(
+      uri,
+      headers: _headers(session),
+      body: jsonEncode({
+        'requester_id': session.userId,
+        'addressee_id': addresseeId,
+        'status': 'pending',
+      }),
+    );
+    _ensureOk(res);
+  }
+
+  Future<void> respondFriendRequest(
+    AuthSession session,
+    String friendshipId, {
+    required bool accept,
+  }) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/friendships'
+      '?id=eq.${Uri.encodeQueryComponent(friendshipId)}',
+    );
+    final res = await _client.patch(
+      uri,
+      headers: _headers(session),
+      body: jsonEncode({'status': accept ? 'accepted' : 'rejected'}),
+    );
+    _ensureOk(res);
+  }
+
+  Future<void> deleteFriendship(
+    AuthSession session,
+    String friendshipId,
+  ) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/friendships'
+      '?id=eq.${Uri.encodeQueryComponent(friendshipId)}',
+    );
+    final res = await _client.delete(uri, headers: _headers(session));
+    _ensureOk(res);
+  }
+
+  // ---------------- ROOMS & RPC ----------------
+
+  Future<List<ChatRoom>> fetchMyRooms(AuthSession session) async {
+    final memUri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/chat_members'
+      '?user_id=eq.${Uri.encodeQueryComponent(session.userId)}'
+      '&select=room_id',
+    );
+    final memRes = await _client.get(memUri, headers: _headers(session));
+    _ensureOk(memRes);
+    final roomIds = _parseList(memRes.body)
+        .map((e) => (e['room_id'] ?? '').toString())
+        .where((id) => id.isNotEmpty)
+        .toList();
+    if (roomIds.isEmpty) return [];
+
+    final filter = roomIds.map((id) => '"$id"').join(',');
+    final roomUri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/chat_rooms'
+      '?id=in.($filter)&order=created_at.desc&select=*',
+    );
+    final roomRes = await _client.get(roomUri, headers: _headers(session));
+    _ensureOk(roomRes);
+    final rooms = _parseList(roomRes.body).map(ChatRoom.fromJson).toList();
+
+    // Hydrate 1-on-1 peer profiles
+    final directIds = rooms.where((r) => !r.isGroup).map((r) => r.id).toList();
+    if (directIds.isNotEmpty) {
+      final dFilter = directIds.map((id) => '"$id"').join(',');
+      final peerUri = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/chat_members'
+        '?room_id=in.($dFilter)&user_id=neq.${Uri.encodeQueryComponent(session.userId)}'
+        '&select=room_id,user_id',
+      );
+      final peerRes = await _client.get(peerUri, headers: _headers(session));
+      if (peerRes.statusCode >= 200 && peerRes.statusCode < 300) {
+        final peerRows = _parseList(peerRes.body);
+        final peerIds =
+            peerRows.map((e) => (e['user_id'] ?? '').toString()).toSet();
+        final profiles = await getProfilesByIds(session, peerIds);
+        final roomToPeer = <String, UserProfile>{};
+        for (final row in peerRows) {
+          final rid = (row['room_id'] ?? '').toString();
+          final uid = (row['user_id'] ?? '').toString();
+          if (profiles.containsKey(uid)) {
+            roomToPeer[rid] = profiles[uid]!;
+          }
+        }
+        for (final room in rooms) {
+          if (!room.isGroup) room.peerProfile = roomToPeer[room.id];
+        }
+      }
+    }
+
+    return rooms;
+  }
+
+  Future<ChatRoom> openDirectRoom(
+    AuthSession session,
+    String targetUserId,
+  ) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/rpc/get_or_create_direct_room',
+    );
+    final res = await _client.post(
+      uri,
+      headers: _headers(session),
+      body: jsonEncode({'target_user_id': targetUserId}),
+    );
+    _ensureOk(res);
+    final decoded = jsonDecode(res.body);
+    return ChatRoom.fromJson(Map<String, dynamic>.from(decoded as Map));
+  }
+
+  Future<ChatRoom> createGroupRoom(AuthSession session, String name) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/rpc/create_group_room',
+    );
+    final res = await _client.post(
+      uri,
+      headers: _headers(session),
+      body: jsonEncode({'p_name': name.trim()}),
+    );
+    _ensureOk(res);
+    final decoded = jsonDecode(res.body);
+    return ChatRoom.fromJson(Map<String, dynamic>.from(decoded as Map));
+  }
+
+  Future<ChatRoom> joinGroupByCode(AuthSession session, String code) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/rpc/join_group_by_code',
+    );
+    final res = await _client.post(
+      uri,
+      headers: _headers(session),
+      body: jsonEncode({'p_invite_code': code.trim().toUpperCase()}),
+    );
+    _ensureOk(res);
+    final decoded = jsonDecode(res.body);
+    return ChatRoom.fromJson(Map<String, dynamic>.from(decoded as Map));
+  }
+
+  // ---------------- MESSAGES ----------------
+
+  Future<List<SocialMessage>> fetchMessages(
+    AuthSession session,
+    String roomId,
+  ) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/messages'
+      '?room_id=eq.${Uri.encodeQueryComponent(roomId)}'
+      '&order=created_at.asc&limit=150&select=*',
+    );
+    final res = await _client.get(uri, headers: _headers(session));
+    _ensureOk(res);
+    return _parseList(res.body).map(SocialMessage.fromJson).toList();
+  }
+
+  Future<SocialMessage> sendMessage(
+    AuthSession session, {
+    required String roomId,
+    required String content,
+    String messageType = 'text',
+    String? attachmentUrl,
+    String? attachmentName,
+    String? attachmentType,
+    String? replyToId,
+  }) async {
+    final uri = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/messages');
+    final body = <String, dynamic>{
+      'room_id': roomId,
+      'sender_id': session.userId,
+      'content': content.trim(),
+      'message_type': messageType,
+    };
+    if (attachmentUrl != null && attachmentUrl.isNotEmpty) {
+      body['attachment_url'] = attachmentUrl;
+      body['attachment_name'] = attachmentName ?? 'lampiran';
+      body['attachment_type'] = attachmentType ?? 'file';
+    }
+    if (replyToId != null && replyToId.isNotEmpty) {
+      body['reply_to_id'] = replyToId;
+    }
+    final res = await _client.post(
+      uri,
+      headers: _headers(session, prefer: 'return=representation'),
+      body: jsonEncode(body),
+    );
+    _ensureOk(res);
+    final list = _parseList(res.body);
+    if (list.isEmpty) {
+      throw SocialException('Pesan gagal dikirim.');
+    }
+    return SocialMessage.fromJson(list.first);
+  }
+
+  Future<void> deleteMessage(AuthSession session, String messageId) async {
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/rest/v1/messages'
+      '?id=eq.${Uri.encodeQueryComponent(messageId)}',
+    );
+    final res = await _client.delete(uri, headers: _headers(session));
+    _ensureOk(res);
+  }
+
+  Future<void> markRoomRead(AuthSession session, String roomId) async {
+    try {
+      final uri = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/rpc/mark_room_messages_read',
+      );
+      await _client.post(
+        uri,
+        headers: _headers(session),
+        body: jsonEncode({'p_room_id': roomId}),
+      );
+    } catch (_) {
+      // Safe fallback before v2 migration is executed.
+    }
+  }
+
+  Future<Map<String, int>> fetchUnreadCounts(AuthSession session) async {
+    try {
+      final uri = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/rpc/get_unread_counts_by_room',
+      );
+      final res = await _client.post(uri, headers: _headers(session));
+      if (res.statusCode < 200 || res.statusCode >= 300) return {};
+      final map = <String, int>{};
+      for (final row in _parseList(res.body)) {
+        final rid = (row['room_id'] ?? '').toString();
+        final cnt = int.tryParse((row['unread_count'] ?? '0').toString()) ?? 0;
+        if (rid.isNotEmpty) map[rid] = cnt;
+      }
+      return map;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  // ---------------- NOTIFICATIONS ----------------
+
+  Future<List<SocialNotification>> fetchNotifications(
+    AuthSession session, {
+    int limit = 30,
+  }) async {
+    try {
+      final uri = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/notifications'
+        '?user_id=eq.${Uri.encodeQueryComponent(session.userId)}'
+        '&order=created_at.desc&limit=$limit&select=*',
+      );
+      final res = await _client.get(uri, headers: _headers(session));
+      if (res.statusCode < 200 || res.statusCode >= 300) return [];
+      return _parseList(res.body).map(SocialNotification.fromJson).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> markAllNotificationsRead(AuthSession session) async {
+    try {
+      final uri = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/rpc/mark_all_notifications_read',
+      );
+      await _client.post(uri, headers: _headers(session));
+    } catch (_) {}
+  }
+
+  Future<void> markNotificationRead(
+    AuthSession session,
+    String notificationId,
+  ) async {
+    try {
+      final uri = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/notifications'
+        '?id=eq.${Uri.encodeQueryComponent(notificationId)}',
+      );
+      await _client.patch(
+        uri,
+        headers: _headers(session),
+        body: jsonEncode({'is_read': true}),
+      );
+    } catch (_) {}
+  }
+}

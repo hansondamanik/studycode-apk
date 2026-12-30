@@ -6,6 +6,7 @@ import '../state/study_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/motion.dart';
+import 'social_screen.dart';
 
 const String kCStarterCode = '''#include <stdio.h>
 
@@ -568,6 +569,32 @@ class _CodingLabScreenState extends State<CodingLabScreen> {
                 onPressed: _saveSnippet,
                 icon: const Icon(Icons.bookmark_add_outlined, size: 16),
                 label: const Text('Simpan ke Vault'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  final code = _codeCtrl.text.trim();
+                  if (code.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Tulis atau tempel kode terlebih dahulu.'),
+                      ),
+                    );
+                    return;
+                  }
+                  final ext = _isC ? 'main.c' : _language;
+                  final payload = _questionCtrl.text.trim().isNotEmpty
+                      ? '// ${_questionCtrl.text.trim()} ($ext)\n$code'
+                      : '// $ext\n$code';
+                  showShareToSocialSheet(
+                    context,
+                    c,
+                    title: 'Bagikan Kode ke Teman',
+                    content: payload,
+                    messageType: 'code',
+                  );
+                },
+                icon: const Icon(Icons.share_rounded, size: 16),
+                label: const Text('Bagikan Kode'),
               ),
               OutlinedButton.icon(
                 onPressed: () async {

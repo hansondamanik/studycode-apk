@@ -6,6 +6,7 @@ import '../state/study_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/motion.dart';
+import 'social_screen.dart';
 
 class StudyScreen extends StatefulWidget {
   const StudyScreen({required this.controller, super.key});
@@ -434,6 +435,32 @@ class _StudyScreenState extends State<StudyScreen> {
                 '${c.todayFocusSessions} sesi hari ini • ${c.todayFocusMinutes} mnt',
             color: AppColors.indigo,
             icon: Icons.auto_awesome_rounded,
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () {
+              final taskPart = (c.focusTaskTitle != null &&
+                      c.focusTaskTitle!.trim().isNotEmpty)
+                  ? '\nFokus saat ini: ${c.focusTaskTitle!.trim()}'
+                  : '';
+              final summary =
+                  'Progres Belajar Hari Ini\n'
+                  '• Sesi Pomodoro: ${c.todayFocusSessions} sesi (${c.todayFocusMinutes} menit)\n'
+                  '• Streak Belajar: ${c.studyStreakDays} hari berturut-turut'
+                  '$taskPart';
+              showShareToSocialSheet(
+                context,
+                c,
+                title: 'Bagikan Progres ke Teman',
+                content: summary,
+                messageType: 'progress',
+              );
+            },
+            icon: const Icon(Icons.share_rounded, size: 16),
+            label: const Text(
+              'Bagikan Progres ke Teman',
+              style: TextStyle(fontSize: 12),
+            ),
           ),
         ],
       ),

@@ -7,6 +7,7 @@ import 'screens/coding_lab_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/menu_screen.dart';
 import 'screens/notes_screen.dart';
+import 'screens/social_screen.dart';
 import 'screens/study_screen.dart';
 import 'screens/todo_screen.dart';
 import 'screens/tools_screen.dart';
@@ -162,6 +163,17 @@ class _StudyShellState extends State<StudyShell> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => GlobalSearchScreen(controller: widget.controller),
+      ),
+    );
+  }
+
+  void _openSocial() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SocialScreen(
+          controller: widget.controller,
+          onOpenLogin: () => _selectTab(4),
+        ),
       ),
     );
   }
@@ -329,6 +341,7 @@ class _StudyShellState extends State<StudyShell> {
         onOpenNotes: _openNotes,
         onOpenTools: _openTools,
         onOpenSearch: _openSearch,
+        onOpenSocial: _openSocial,
       ),
       TodoScreen(
         controller: c,
@@ -345,6 +358,7 @@ class _StudyShellState extends State<StudyShell> {
         onOpenNotes: _openNotes,
         onOpenTools: _openTools,
         onOpenSearch: _openSearch,
+        onOpenSocial: _openSocial,
         onSelectTab: _selectTab,
       ),
     ];

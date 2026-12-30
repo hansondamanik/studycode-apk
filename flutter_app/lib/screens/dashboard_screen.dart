@@ -15,6 +15,7 @@ class DashboardScreen extends StatefulWidget {
     required this.onOpenNotes,
     required this.onOpenTools,
     required this.onOpenSearch,
+    this.onOpenSocial,
     super.key,
   });
 
@@ -25,6 +26,7 @@ class DashboardScreen extends StatefulWidget {
   final VoidCallback onOpenNotes;
   final VoidCallback onOpenTools;
   final VoidCallback onOpenSearch;
+  final VoidCallback? onOpenSocial;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -428,6 +430,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
               ),
+              if (widget.onOpenSocial != null) ...[
+                const SizedBox(height: 10),
+                ScrollReveal(
+                  child: _QuickSpaceCard(
+                    icon: Icons.groups_rounded,
+                    title: 'Teman & Grup Belajar',
+                    subtitle: controller.isSignedIn
+                        ? 'Chat real-time, grup & berbagi progres'
+                        : 'Masuk akun Supabase untuk belajar bareng',
+                    color: AppColors.rose,
+                    onTap: widget.onOpenSocial!,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

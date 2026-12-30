@@ -9,6 +9,7 @@ import '../services/app_config.dart';
 import '../services/gemini_service.dart';
 import '../services/local_storage.dart';
 import '../services/notification_service.dart';
+import '../services/social_service.dart';
 import '../services/supabase_service.dart';
 
 enum SyncStatusKind { idle, busy, success, error }
@@ -18,13 +19,16 @@ class StudyController extends ChangeNotifier {
     required LocalStorageService storage,
     SupabaseService? supabase,
     GeminiService? gemini,
+    SocialService? social,
   })  : _storage = storage,
         _supabase = supabase ?? SupabaseService(),
-        _gemini = gemini ?? GeminiService();
+        _gemini = gemini ?? GeminiService(),
+        _social = social ?? SocialService();
 
   final LocalStorageService _storage;
   final SupabaseService _supabase;
   final GeminiService _gemini;
+  final SocialService _social;
 
   bool lightMode = false;
   List<StudyTask> tasks = [];
@@ -1336,6 +1340,7 @@ class StudyController extends ChangeNotifier {
     timerMode = mode;
     focusSeconds = modeDurationSeconds(mode);
     timerRunning = false;
+    unawaited(syncSocialStatus('online'));
     notifyListeners();
   }
 
@@ -1343,6 +1348,7 @@ class StudyController extends ChangeNotifier {
     if (timerRunning) {
       _timer?.cancel();
       timerRunning = false;
+      unawaited(syncSocialStatus('online'));
       notifyListeners();
       return;
     }
@@ -1352,12 +1358,16 @@ class StudyController extends ChangeNotifier {
     }
 
     timerRunning = true;
+    if (timerMode == 'Fokus') {
+      unawaited(syncSocialStatus('focus'));
+    }
     notifyListeners();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (focusSeconds <= 1) {
         timer.cancel();
         focusSeconds = 0;
         timerRunning = false;
+        unawaited(syncSocialStatus('online'));
         if (timerMode == 'Fokus') {
           _completeFocusSession(25);
           _emitNotification(
@@ -1389,7 +1399,19 @@ class StudyController extends ChangeNotifier {
     _timer?.cancel();
     focusSeconds = modeDurationSeconds(timerMode);
     timerRunning = false;
+    unawaited(syncSocialStatus('online'));
     notifyListeners();
+  }
+
+  /// Non-blocking update for user's live social status ('online' | 'focus').
+  Future<void> syncSocialStatus(String status) async {
+    final active = await _ensureFreshSession();
+    if (active == null) return;
+    try {
+      await _social.updateMyStatus(active, status);
+    } catch (_) {
+      // Non-critical: never block Pomodoro or offline usage.
+    }
   }
 
   void _completeFocusSession(int minutes) {

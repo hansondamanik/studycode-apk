@@ -14,6 +14,7 @@ class MenuScreen extends StatefulWidget {
     required this.onOpenTools,
     required this.onOpenSearch,
     required this.onSelectTab,
+    this.onOpenSocial,
     super.key,
   });
 
@@ -23,6 +24,7 @@ class MenuScreen extends StatefulWidget {
   final VoidCallback onOpenTools;
   final VoidCallback onOpenSearch;
   final ValueChanged<int> onSelectTab;
+  final VoidCallback? onOpenSocial;
 
   @override
   State<MenuScreen> createState() => _MenuScreenState();
@@ -403,6 +405,21 @@ class _MenuScreenState extends State<MenuScreen> {
               onTap: onOpenTools,
             ),
           ),
+          if (widget.onOpenSocial != null) ...[
+            const SizedBox(height: 9),
+            ScrollRevealItem(
+              index: 1,
+              child: _MenuLinkTile(
+                icon: Icons.groups_rounded,
+                title: 'Teman & Komunitas',
+                subtitle: c.isSignedIn
+                    ? 'Chat real-time, grup belajar & bagikan progres'
+                    : 'Masuk Supabase untuk terhubung dengan teman',
+                color: AppColors.rose,
+                onTap: widget.onOpenSocial!,
+              ),
+            ),
+          ],
           const SizedBox(height: 9),
           ScrollRevealItem(
             index: 1,

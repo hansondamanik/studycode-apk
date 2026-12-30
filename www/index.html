@@ -1568,6 +1568,10 @@
         <span>💬</span><span>Chat AI Bebas</span>
         <span class="ml-auto text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">Aksi</span>
       </button>
+      <button data-nav="social" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+        <span>👥</span><span>Teman</span>
+        <span id="navSocialBadge" class="hidden ml-auto text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300">0</span>
+      </button>
       <button data-nav="tools" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition"><span>🧰</span><span>Pusat Fitur</span></button>
     </nav>
 
@@ -1596,6 +1600,7 @@
         <button id="pomoToggleBtn" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium py-1.5 rounded-lg transition">Mulai</button>
         <button id="pomoResetBtn" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-2.5 py-1.5 rounded-lg transition">Reset</button>
       </div>
+      <button id="pomoShareSocialBtn" type="button" class="mt-2 w-full bg-slate-900/70 hover:bg-indigo-600/20 border border-slate-700/80 text-slate-300 hover:text-indigo-200 text-[11px] font-medium py-1.5 rounded-lg transition">📤 Bagikan Progres</button>
     </div>
   </aside>
 
@@ -2079,7 +2084,8 @@
             <button id="codeDebugBtn" class="bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs sm:text-sm font-medium px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl transition">🐞 Cari Bug</button>
             <button id="codeQuickErrorBtn" class="bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white text-xs sm:text-sm font-medium px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl transition">⚡ Explain Error</button>
             <button id="codeOptimizeBtn" class="bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs sm:text-sm font-medium px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl transition">✨ Optimalkan</button>
-            <button id="codeChallengeBtn" class="col-span-2 sm:col-span-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs sm:text-sm font-medium px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl transition">🎯 Buat Tantangan Coding</button>
+            <button id="codeChallengeBtn" class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs sm:text-sm font-medium px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl transition">🎯 Buat Tantangan Coding</button>
+            <button id="codeShareSocialBtn" type="button" class="bg-sky-600/20 hover:bg-sky-600/35 border border-sky-500/40 text-sky-300 text-xs sm:text-sm font-medium px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl transition">📤 Bagikan Kode</button>
           </div>
         </div>
 
@@ -2659,6 +2665,142 @@
         </div>
       </section>
 
+      <!-- VIEW: TEMAN & KOMUNITAS (SOCIAL) -->
+      <section id="view-social" class="view-section max-w-6xl mx-auto space-y-4">
+        <div id="socialSignedOutCard" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-3">
+          <div class="text-3xl">👥</div>
+          <h3 class="text-base font-bold text-white">Belajar Bareng Teman</h3>
+          <p class="text-xs text-slate-400 max-w-md mx-auto">Masuk dengan akun Supabase untuk menambah teman, membuat grup belajar, berbagi potongan kode, dan chat real-time.</p>
+          <button type="button" onclick="document.getElementById('authModal').style.display='grid';document.body.classList.add('auth-locked');" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-xl transition">Masuk / Daftar Akun</button>
+        </div>
+
+        <div id="socialMainWrap" class="space-y-4">
+          <!-- Profile & Status Header -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center gap-3 justify-between">
+            <div class="flex items-center gap-3 min-w-0">
+              <div id="socialMyAvatar" class="w-11 h-11 rounded-2xl bg-indigo-600 text-white font-bold text-sm grid place-items-center shrink-0">SC</div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <p id="socialMyName" class="text-sm font-bold text-white truncate">Profilku</p>
+                  <span id="socialMyUsername" class="text-xs text-slate-400">@username</span>
+                  <span id="socialMyStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">Online</span>
+                </div>
+                <p id="socialMyBio" class="text-[11px] text-slate-400 truncate max-w-md">Siap belajar bareng di StudyCode AI!</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button id="socialStatusToggleBtn" type="button" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">⏱ Set Fokus</button>
+              <button id="socialEditProfileBtn" type="button" class="text-xs px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-200 transition">✏️ Edit Profil</button>
+              <button id="socialRefreshBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition" title="Muat ulang">↻</button>
+            </div>
+          </div>
+
+          <div id="socialErrorBar" class="hidden bg-rose-950/50 border border-rose-500/40 text-rose-200 text-xs rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <span id="socialErrorText">Terjadi kesalahan.</span>
+            <button type="button" id="socialErrorClose" class="text-rose-300 hover:text-white font-bold">✕</button>
+          </div>
+
+          <div class="grid lg:grid-cols-[340px_1fr] gap-4 items-start">
+            <!-- Left Panel: Friends & Rooms -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+              <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                <button type="button" id="socialTabFriends" class="text-xs font-semibold py-1.5 rounded-lg bg-indigo-600 text-white transition">Teman</button>
+                <button type="button" id="socialTabRooms" class="text-xs font-semibold py-1.5 rounded-lg text-slate-400 hover:text-white transition">Grup &amp; Ruang</button>
+              </div>
+
+              <!-- Friends Pane -->
+              <div id="socialFriendsPane" class="space-y-3">
+                <form id="socialSearchForm" class="flex gap-1.5">
+                  <input id="socialSearchInput" type="text" placeholder="Cari @username teman..." class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+                  <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3 rounded-xl transition">Cari</button>
+                </form>
+
+                <div id="socialSearchResults" class="hidden space-y-1.5"></div>
+
+                <div id="socialIncomingSection" class="hidden space-y-1.5">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Permintaan Masuk</p>
+                  <div id="socialIncomingList" class="space-y-1.5"></div>
+                </div>
+
+                <div class="space-y-1.5">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Daftar Teman (<span id="socialFriendsCount">0</span>)</p>
+                  <div id="socialFriendsList" class="space-y-1.5">
+                    <p class="text-xs text-slate-500 py-4 text-center">Memuat teman...</p>
+                  </div>
+                </div>
+
+                <div id="socialOutgoingSection" class="hidden space-y-1.5">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Terkirim / Menunggu</p>
+                  <div id="socialOutgoingList" class="space-y-1.5"></div>
+                </div>
+              </div>
+
+              <!-- Rooms Pane -->
+              <div id="socialRoomsPane" class="hidden space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" id="socialNewGroupBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2 rounded-xl transition">+ Buat Grup</button>
+                  <button type="button" id="socialJoinGroupBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold py-2 rounded-xl transition"># Gabung Kode</button>
+                </div>
+                <div id="socialRoomsList" class="space-y-1.5">
+                  <p class="text-xs text-slate-500 py-4 text-center">Memuat ruang obrolan...</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Panel: Realtime Chat -->
+            <div id="socialChatPanel" class="bg-slate-900 border border-slate-800 rounded-2xl flex flex-col min-h-[460px] max-h-[680px]">
+              <div id="socialChatHeader" class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div id="socialChatAvatar" class="hidden w-9 h-9 rounded-xl bg-indigo-600 text-white font-bold text-xs grid place-items-center shrink-0 overflow-hidden"></div>
+                  <div class="min-w-0">
+                    <p id="socialChatTitle" class="text-sm font-bold text-white truncate">Pilih teman atau grup</p>
+                    <p id="socialChatSubtitle" class="text-[11px] text-slate-400 truncate">Klik teman untuk chat 1-on-1 atau buka grup belajar.</p>
+                  </div>
+                </div>
+                <div id="socialChatActions" class="hidden items-center gap-2">
+                  <button type="button" id="socialCopyInviteBtn" class="hidden text-[11px] px-2.5 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-200 font-mono transition">Kode: -</button>
+                </div>
+              </div>
+
+              <div id="socialMessagesList" class="flex-1 overflow-y-auto p-4 space-y-2.5">
+                <div class="h-full min-h-[260px] grid place-items-center text-center text-slate-500 text-xs px-6">
+                  <div>
+                    <div class="text-3xl mb-2">💬</div>
+                    <p class="font-semibold text-slate-300">Belum ada ruang dipilih</p>
+                    <p class="mt-1">Pilih teman di daftar atau buat grup belajar baru untuk mulai berdiskusi secara real-time.</p>
+                  </div>
+                </div>
+              </div>
+
+              <form id="socialMessageForm" class="p-3 border-t border-slate-800 space-y-2">
+                <div id="socialUploadBar" class="hidden text-[11px] text-indigo-300 bg-indigo-600/15 border border-indigo-500/30 rounded-lg px-2.5 py-1.5 flex items-center gap-2">
+                  <span class="inline-block w-3 h-3 border-2 border-indigo-300 border-t-transparent rounded-full animate-spin"></span>
+                  <span id="socialUploadText">Mengunggah file...</span>
+                </div>
+                <div id="socialReplyBar" class="hidden text-[11px] bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 items-center gap-2">
+                  <span class="text-indigo-400 shrink-0">↩</span>
+                  <span id="socialReplyText" class="flex-1 truncate text-slate-300"></span>
+                  <button type="button" id="socialReplyCancelBtn" class="text-slate-400 hover:text-white font-bold">✕</button>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="socialAttachBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition disabled:opacity-50" title="Lampirkan gambar / PDF / TXT / file kode (maks 10 MB)" disabled>📎 File</button>
+                  <input id="socialFileInput" type="file" class="hidden" accept="image/jpeg,image/png,image/webp,image/gif,.pdf,.txt,.md,.c,.h,.cpp,.py,.js,.ts,.html,.css,.dart,.java,.json,.sql" />
+                  <button type="button" id="socialMsgTypeText" class="text-[11px] px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-medium transition">Teks</button>
+                  <button type="button" id="socialMsgTypeCode" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-medium transition">⟨/⟩ Kode</button>
+                  <span id="socialRealtimeDot" class="ml-auto text-[10px] text-slate-500 flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-slate-500 inline-block"></span> Standby
+                  </span>
+                </div>
+                <div class="flex gap-2 items-end">
+                  <textarea id="socialMsgInput" rows="2" placeholder="Tulis pesan untuk teman / grup..." class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500 resize-none disabled:opacity-50" disabled></textarea>
+                  <button id="socialSendBtn" type="submit" class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition shrink-0" disabled>Kirim</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -3120,6 +3262,7 @@
         }).filter(Boolean);
       }
 
+      window.showToast = showToast;
       function showToast(message, type = 'info') {
         const container = document.getElementById('toastContainer');
         const el = document.createElement('div');
@@ -3558,8 +3701,11 @@ function setMarkdownInto(el, markdownText) {
       }
 
       function updateNotifBadgeAndTitle() {
-        const unread = notifLogs.filter((n) => !n.read).length;
+        const localUnread = notifLogs.filter((n) => !n.read).length;
+        const socialUnread = window.StudyCodeSocial?.getUnreadNotifCount?.() || 0;
+        const unread = localUnread + socialUnread;
         const badge = document.getElementById('notifBadge');
+        badge.dataset.localUnread = String(localUnread);
         if (unread > 0) {
           badge.textContent = unread > 99 ? '99+' : String(unread);
           badge.classList.remove('hidden');
@@ -3569,16 +3715,19 @@ function setMarkdownInto(el, markdownText) {
           document.title = BASE_DOC_TITLE;
         }
       }
+      window.StudyCodeUpdateNotifBadge = updateNotifBadgeAndTitle;
+      window.StudyCodeLocalUnread = () => notifLogs.filter((n) => !n.read).length;
 
       function renderNotifPanel() {
         updateBrowserNotifUi();
         updateNotifBadgeAndTitle();
         const listEl = document.getElementById('notifList');
-        if (notifLogs.length === 0) {
-          listEl.innerHTML = '<div class="text-center py-8 px-3 text-xs text-slate-500">Belum ada pengingat.<br><span class="text-[11px] text-slate-600">Atur tanggal deadline atau jam pada tugas To-Do agar muncul otomatis di sini.</span></div>';
+        const socialHtml = window.StudyCodeSocial?.renderNotifSectionHtml?.() || '';
+        if (notifLogs.length === 0 && !socialHtml) {
+          listEl.innerHTML = '<div class="text-center py-8 px-3 text-xs text-slate-500">Belum ada pengingat.<br><span class="text-[11px] text-slate-600">Atur deadline tugas atau mulai chat dengan teman agar muncul di sini.</span></div>';
           return;
         }
-        listEl.innerHTML = notifLogs.map((n) => {
+        const todoHtml = notifLogs.map((n) => {
           const meta = notifStyleMeta(n.type);
           const taskExists = n.taskId && todos.some((t) => t.id === n.taskId && !t.done);
           return `
@@ -3597,6 +3746,10 @@ function setMarkdownInto(el, markdownText) {
             </div>
           `;
         }).join('');
+        listEl.innerHTML = socialHtml + todoHtml;
+        window.StudyCodeSocial?.bindNotifClicks?.(listEl, () => {
+          document.getElementById('notifPanel')?.classList.add('hidden');
+        });
 
         listEl.querySelectorAll('[data-notif-read]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -4198,6 +4351,7 @@ function setMarkdownInto(el, markdownText) {
       const mediaLightboxImg = document.getElementById('mediaLightboxImg');
       const mediaLightboxCaption = document.getElementById('mediaLightboxCaption');
 
+      window.openLightbox = openLightbox;
       function openLightbox(src, caption = '') {
         mediaLightboxImg.src = src; mediaLightboxCaption.textContent = caption;
         mediaLightbox.classList.remove('hidden'); mediaLightbox.classList.add('flex');
@@ -4465,6 +4619,7 @@ function setMarkdownInto(el, markdownText) {
         coding: ['Lab Coding', 'Live HTML/CSS/JS preview, diff viewer, vault snippet & mentor AI'],
         notes: ['Catatan Belajar', 'Simpan snippet, rangkuman, dan ekstrak jadi daftar tugas'],
         chat: ['Chat AI Bebas', 'Terhubung langsung ke To-Do, Catatan, Flashcard & Timer Pomodoro'],
+        social: ['Teman & Komunitas', 'Belajar bareng, status fokus real-time, grup belajar & berbagi kode'],
         tools: ['Pusat Fitur', 'Simulasi ujian, target, analitik, dokumen, dan pengelolaan data']
       };
 
@@ -4472,6 +4627,7 @@ function setMarkdownInto(el, markdownText) {
       const sidebarBackdrop = document.getElementById('sidebarBackdrop');
       const mainScroll = document.getElementById('mainScroll');
 
+      window.switchView = switchView;
       function switchView(viewName) {
         activeView = viewName;
         document.body.setAttribute('data-active-view', viewName);
@@ -4493,7 +4649,7 @@ function setMarkdownInto(el, markdownText) {
         });
         const mobMenuBtn = document.getElementById('mobileMenuNavBtn');
         if (mobMenuBtn) {
-          mobMenuBtn.classList.toggle('is-active', ['coding', 'notes', 'tools'].includes(viewName));
+          mobMenuBtn.classList.toggle('is-active', ['coding', 'notes', 'social', 'tools'].includes(viewName));
         }
 
         const [title, subtitle] = pageMeta[viewName] || pageMeta.dashboard;
@@ -4502,6 +4658,7 @@ function setMarkdownInto(el, markdownText) {
         sidebar.classList.add('-translate-x-full');
         sidebarBackdrop.classList.add('hidden');
         if (viewName === 'dashboard') renderDashboard();
+        if (viewName === 'social') window.StudyCodeSocial?.onViewOpened?.();
         if (viewName === 'chat') { const c = document.getElementById('chatContainer'); c.scrollTop = c.scrollHeight; }
         else { mainScroll.scrollTop = 0; }
         window.dispatchEvent(new CustomEvent('studycode:view', { detail: { view: viewName } }));
@@ -4634,7 +4791,12 @@ function setMarkdownInto(el, markdownText) {
       });
       notifPanel.addEventListener('click', (e) => e.stopPropagation());
       document.addEventListener('click', () => { if (!notifPanel.classList.contains('hidden')) notifPanel.classList.add('hidden'); });
-      document.getElementById('notifMarkAllReadBtn').addEventListener('click', () => { notifLogs.forEach((n) => { n.read = true; }); saveNotifLogs(); renderNotifPanel(); });
+      document.getElementById('notifMarkAllReadBtn').addEventListener('click', () => {
+        notifLogs.forEach((n) => { n.read = true; });
+        saveNotifLogs();
+        void window.StudyCodeSocial?.markAllNotifsRead?.();
+        renderNotifPanel();
+      });
       document.getElementById('notifClearBtn').addEventListener('click', () => { notifLogs = []; saveNotifLogs(); renderNotifPanel(); });
       document.getElementById('notifBrowserReqBtn').addEventListener('click', async () => {
         if (IS_NATIVE_APP) {
@@ -4820,9 +4982,14 @@ function setMarkdownInto(el, markdownText) {
             : 'pomo-mode-btn flex-1 text-[10px] py-1 rounded-lg bg-slate-700 text-slate-300 font-medium hover:bg-slate-600';
         });
       }
-      function stopPomodoro() { if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; } renderPomodoro(); }
+      function stopPomodoro() {
+        if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
+        window.StudyCodeSocial?.setStatus?.('online');
+        renderPomodoro();
+      }
       function startPomodoro() {
         if (pomoInterval) return;
+        if (pomoMode === 'focus') window.StudyCodeSocial?.setStatus?.('focus');
         pomoInterval = setInterval(() => {
           pomoRemaining--;
           if (pomoRemaining <= 0) {
@@ -9591,6 +9758,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           currentUser = session.user;
           window.currentUser = session.user;
           updateAccountEmailDisplays(session.user.email || '');
+          window.StudyCodeSocial?.onAuthChanged?.(session.user);
           if (activeCloudUserId === session.user.id && (cloudReady || activatingUserId === session.user.id)) {
             if (cloudReady) {
               document.getElementById('authModal').style.display = 'none';
@@ -9615,6 +9783,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           syncError = null;
           clearTimeout(syncTimer);
           window.StudyCodeBridge?.resetAccountUiState?.();
+          window.StudyCodeSocial?.onAuthChanged?.(null);
           updateAccountEmailDisplays('');
           document.body.classList.add('auth-locked');
           document.getElementById('authModal').style.display = 'grid';
@@ -9626,6 +9795,1240 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     setCloudStatus('Layanan login tidak tersedia.', 'error');
     setAuthMessage(`${formatCloudError(error)} Periksa koneksi internet lalu muat ulang aplikasi.`);
   }
+
+  // ================== SOCIAL & STUDY TOGETHER v2 (SUPABASE REALTIME + STORAGE) ==================
+  (function initStudyCodeSocial() {
+    const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+    const MAX_FILE_BYTES = 10 * 1024 * 1024;
+    const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+    const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
+    const CODE_EXTS = new Set(['c', 'h', 'cpp', 'cc', 'py', 'js', 'ts', 'html', 'css', 'dart', 'java', 'json', 'sql', 'md', 'php', 'go', 'rs', 'sh']);
+
+    const state = {
+      user: null,
+      myProfile: null,
+      pendingAvatarUrl: null,
+      friendships: [],
+      profiles: {},
+      rooms: [],
+      unreadByRoom: {},
+      notifications: [],
+      activeRoom: null,
+      messages: [],
+      replyTo: null,
+      msgType: 'text',
+      leftTab: 'friends',
+      friendChannel: null,
+      msgChannel: null,
+      notifChannel: null,
+      profileChannel: null,
+      heartbeatTimer: null,
+      pendingShare: null,
+      loadedOnce: false,
+      groupModalMode: 'create',
+      uploading: false
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const initials = (p) => {
+      const name = (p?.display_name || p?.username || 'SC').trim();
+      const parts = name.split(/\s+/).filter(Boolean);
+      return ((parts[0]?.[0] || 'S') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase();
+    };
+    const avatarHtml = (p, sizeClass = 'w-9 h-9', textClass = 'text-xs', roundedClass = 'rounded-xl') => {
+      const bg = esc(p?.avatar_color || '#6366f1');
+      const init = esc(initials(p));
+      if (p?.avatar_url) {
+        return `<div class="${sizeClass} ${roundedClass} overflow-hidden shrink-0 text-white font-bold ${textClass} grid place-items-center" style="background:${bg}"><img src="${esc(p.avatar_url)}" alt="${init}" class="w-full h-full object-cover" onerror="this.style.display='none';this.parentElement.textContent='${init}';" /></div>`;
+      }
+      return `<div class="${sizeClass} ${roundedClass} text-white ${textClass} font-bold grid place-items-center shrink-0" style="background:${bg}">${init}</div>`;
+    };
+    const applyAvatarToEl = (el, p) => {
+      if (!el) return;
+      el.style.backgroundColor = p?.avatar_color || '#6366f1';
+      const init = initials(p);
+      if (p?.avatar_url) {
+        el.innerHTML = `<img src="${esc(p.avatar_url)}" alt="${esc(init)}" class="w-full h-full object-cover" />`;
+        const img = el.querySelector('img');
+        if (img) img.onerror = () => { el.textContent = init; };
+      } else {
+        el.textContent = init;
+      }
+    };
+    const formatLastSeen = (p) => {
+      if (!p) return 'Offline';
+      const base = p.status === 'focus' ? 'Sedang Fokus' : (p.status === 'offline' ? 'Offline' : 'Online');
+      if (!p.last_seen) return base;
+      const dt = new Date(p.last_seen);
+      if (Number.isNaN(dt.getTime())) return base;
+      const diffMin = Math.floor((Date.now() - dt.getTime()) / 60000);
+      if (diffMin < 2) return base;
+      if (diffMin < 60) return `Aktif ${diffMin} mnt lalu`;
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return `Aktif ${diffHr} jam lalu`;
+      return `Aktif ${Math.floor(diffHr / 24)} hr lalu`;
+    };
+    const showError = (msg) => {
+      const bar = $('socialErrorBar');
+      const txt = $('socialErrorText');
+      if (!bar || !txt) return;
+      if (!msg) { bar.classList.add('hidden'); return; }
+      txt.textContent = msg;
+      bar.classList.remove('hidden');
+    };
+    const notify = (msg, type = 'info') => {
+      if (typeof window.showToast === 'function') window.showToast(msg, type);
+    };
+    const fireBrowserNotif = (title, body, onClick) => {
+      try {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        const n = new Notification(title, { body });
+        n.onclick = () => { window.focus(); if (onClick) onClick(); n.close(); };
+      } catch {}
+    };
+    const formatTimeShort = (iso) => {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    };
+    const formatRelShort = (iso) => {
+      if (!iso) return '';
+      const dt = new Date(iso);
+      if (Number.isNaN(dt.getTime())) return '';
+      const m = Math.floor((Date.now() - dt.getTime()) / 60000);
+      if (m < 1) return 'Baru saja';
+      if (m < 60) return `${m} mnt lalu`;
+      const h = Math.floor(m / 60);
+      if (h < 24) return `${h} jam lalu`;
+      return `${dt.getDate()}/${dt.getMonth() + 1}`;
+    };
+    const setRealtimeBadge = (connected) => {
+      const el = $('socialRealtimeDot');
+      if (!el) return;
+      el.innerHTML = connected
+        ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> Realtime aktif'
+        : '<span class="w-1.5 h-1.5 rounded-full bg-slate-500 inline-block"></span> Standby';
+      el.className = connected
+        ? 'ml-auto text-[10px] text-emerald-400 flex items-center gap-1'
+        : 'ml-auto text-[10px] text-slate-500 flex items-center gap-1';
+    };
+    const refreshHeaderNotifBadge = () => {
+      if (typeof window.StudyCodeUpdateNotifBadge === 'function') {
+        window.StudyCodeUpdateNotifBadge();
+      }
+    };
+
+    const cleanupChannels = () => {
+      if (state.heartbeatTimer) { clearInterval(state.heartbeatTimer); state.heartbeatTimer = null; }
+      if (!sb) return;
+      for (const chKey of ['friendChannel', 'msgChannel', 'notifChannel', 'profileChannel']) {
+        if (state[chKey]) { try { sb.removeChannel(state[chKey]); } catch {} state[chKey] = null; }
+      }
+      setRealtimeBadge(false);
+    };
+
+    const touchLastSeen = async () => {
+      if (!sb || !state.user) return;
+      try {
+        await sb.from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', state.user.id);
+      } catch {}
+    };
+
+    const startHeartbeat = () => {
+      if (state.heartbeatTimer) return;
+      void touchLastSeen();
+      state.heartbeatTimer = setInterval(() => void touchLastSeen(), 60000);
+    };
+
+    const ensureMyProfile = async () => {
+      if (!sb || !state.user) return null;
+      const { data, error } = await sb.from('profiles').select('*').eq('id', state.user.id).maybeSingle();
+      if (error) throw error;
+      if (data) { state.myProfile = data; state.profiles[data.id] = data; return data; }
+      const rawPrefix = (state.user.email || 'pelajar').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 14) || 'pelajar';
+      const fallbackUsername = `${rawPrefix}_${String(state.user.id).slice(0, 4)}`;
+      const payload = {
+        id: state.user.id,
+        username: fallbackUsername,
+        display_name: rawPrefix,
+        avatar_color: '#6366f1',
+        bio: 'Siap belajar bareng di StudyCode AI!',
+        status: 'online'
+      };
+      const ins = await sb.from('profiles').upsert(payload, { onConflict: 'id' }).select('*').single();
+      if (ins.error) throw ins.error;
+      state.myProfile = ins.data;
+      state.profiles[ins.data.id] = ins.data;
+      return ins.data;
+    };
+
+    const fetchProfilesByIds = async (ids) => {
+      const unique = [...new Set(ids.filter(Boolean))];
+      if (!unique.length || !sb) return;
+      const { data, error } = await sb.from('profiles').select('*').in('id', unique);
+      if (error) throw error;
+      (data || []).forEach((p) => { state.profiles[p.id] = p; });
+    };
+
+    const fetchUnreadCounts = async () => {
+      if (!sb || !state.user) return;
+      try {
+        const { data, error } = await sb.rpc('get_unread_counts_by_room');
+        if (error || !Array.isArray(data)) return;
+        const next = {};
+        data.forEach((row) => { if (row?.room_id) next[row.room_id] = Number(row.unread_count || 0); });
+        state.unreadByRoom = next;
+      } catch {}
+    };
+
+    const fetchNotifications = async () => {
+      if (!sb || !state.user) return;
+      try {
+        const { data, error } = await sb.from('notifications').select('*').eq('user_id', state.user.id).order('created_at', { ascending: false }).limit(25);
+        if (error) return;
+        state.notifications = data || [];
+        refreshHeaderNotifBadge();
+      } catch {}
+    };
+
+    const loadSocialData = async (silent = false) => {
+      if (!sb || !state.user) { renderAuthGate(); return; }
+      if (!silent) showError('');
+      try {
+        await ensureMyProfile();
+        const [frRes, rmRes] = await Promise.all([
+          sb.from('friendships').select('*').or(`requester_id.eq.${state.user.id},addressee_id.eq.${state.user.id}`).order('created_at', { ascending: false }),
+          sb.from('chat_rooms').select('*').order('created_at', { ascending: false })
+        ]);
+        if (frRes.error) throw frRes.error;
+        if (rmRes.error) throw rmRes.error;
+        state.friendships = frRes.data || [];
+        state.rooms = rmRes.data || [];
+        const peerIds = state.friendships.map((f) => f.requester_id === state.user.id ? f.addressee_id : f.requester_id);
+        await fetchProfilesByIds(peerIds);
+        const directRoomIds = state.rooms.filter((r) => !r.is_group).map((r) => r.id);
+        if (directRoomIds.length) {
+          const memRes = await sb.from('chat_members').select('room_id,user_id').in('room_id', directRoomIds);
+          if (!memRes.error && memRes.data) {
+            const otherIds = memRes.data.filter((m) => m.user_id !== state.user.id).map((m) => m.user_id);
+            await fetchProfilesByIds(otherIds);
+            const mapByRoom = {};
+            memRes.data.forEach((m) => { if (m.user_id !== state.user.id) mapByRoom[m.room_id] = m.user_id; });
+            state.rooms = state.rooms.map((r) => {
+              if (r.is_group) return r;
+              return { ...r, _peer: state.profiles[mapByRoom[r.id]] || null };
+            });
+          }
+        }
+        await Promise.all([fetchUnreadCounts(), fetchNotifications()]);
+        state.loadedOnce = true;
+        renderAll();
+        subscribeGlobalRealtime();
+        startHeartbeat();
+      } catch (err) {
+        const msg = err?.message || 'Gagal memuat data teman. Pastikan migrasi SQL sosial v1 & v2 sudah dijalankan di Supabase.';
+        if (!silent) showError(msg);
+      }
+    };
+
+    const subscribeGlobalRealtime = () => {
+      if (!sb || !state.user) return;
+      if (!state.friendChannel) {
+        state.friendChannel = sb
+          .channel(`studycode-friends-${state.user.id}`)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, (payload) => {
+            const row = payload.new || payload.old;
+            if (!row) return;
+            if (row.requester_id === state.user.id || row.addressee_id === state.user.id) {
+              void loadSocialData(true);
+            }
+          })
+          .subscribe();
+      }
+      if (!state.notifChannel) {
+        state.notifChannel = sb
+          .channel(`studycode-notifs-${state.user.id}`)
+          .on('postgres_changes', {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'notifications',
+            filter: `user_id=eq.${state.user.id}`
+          }, (payload) => {
+            const n = payload.new;
+            if (!n) return;
+            const inSameOpenRoom = document.body.getAttribute('data-active-view') === 'social'
+              && n.type === 'message'
+              && state.activeRoom?.id === n.related_id;
+            if (inSameOpenRoom) return;
+            if (!state.notifications.some((x) => x.id === n.id)) {
+              state.notifications.unshift(n);
+            }
+            refreshHeaderNotifBadge();
+            void fetchUnreadCounts().then(() => { renderFriends(); renderRooms(); });
+            if (n.type === 'message' || n.type === 'friend_request' || n.type === 'friend_accepted') {
+              notify(`${n.title}: ${n.body}`, 'info');
+              fireBrowserNotif(n.title, n.body, () => {
+                if (typeof window.switchView === 'function') window.switchView('social');
+              });
+            }
+          })
+          .subscribe();
+      }
+      if (!state.profileChannel) {
+        state.profileChannel = sb
+          .channel(`studycode-profiles-${state.user.id}`)
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, (payload) => {
+            const p = payload.new;
+            if (!p || !state.profiles[p.id]) return;
+            state.profiles[p.id] = p;
+            if (p.id === state.user.id) { state.myProfile = p; renderProfile(); }
+            if (state.activeRoom && !state.activeRoom.is_group && state.activeRoom._peer?.id === p.id) {
+              state.activeRoom._peer = p;
+              renderChatHeader();
+            }
+            renderFriends();
+          })
+          .subscribe();
+      }
+    };
+
+    const subscribeRoomMessages = (roomId) => {
+      if (!sb || !roomId) return;
+      if (state.msgChannel) { try { sb.removeChannel(state.msgChannel); } catch {} state.msgChannel = null; }
+      setRealtimeBadge(false);
+      state.msgChannel = sb
+        .channel(`studycode-room-${roomId}`)
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'messages',
+          filter: `room_id=eq.${roomId}`
+        }, async (payload) => {
+          if (!state.activeRoom || state.activeRoom.id !== roomId) return;
+          if (payload.eventType === 'INSERT') {
+            const msg = payload.new;
+            if (!msg || state.messages.some((m) => m.id === msg.id)) return;
+            if (!state.profiles[msg.sender_id]) {
+              try { await fetchProfilesByIds([msg.sender_id]); } catch {}
+            }
+            state.messages.push(msg);
+            renderMessages();
+            if (msg.sender_id !== state.user?.id && document.body.getAttribute('data-active-view') === 'social') {
+              void markRoomRead(roomId);
+            }
+          } else if (payload.eventType === 'UPDATE') {
+            const updated = payload.new;
+            const idx = state.messages.findIndex((m) => m.id === updated?.id);
+            if (idx !== -1) { state.messages[idx] = updated; renderMessages(false); }
+          } else if (payload.eventType === 'DELETE') {
+            const oldId = payload.old?.id;
+            if (oldId) { state.messages = state.messages.filter((m) => m.id !== oldId); renderMessages(false); }
+          }
+        })
+        .subscribe((status) => {
+          setRealtimeBadge(status === 'SUBSCRIBED');
+        });
+    };
+
+    const markRoomRead = async (roomId) => {
+      if (!sb || !roomId) return;
+      try {
+        await sb.rpc('mark_room_messages_read', { p_room_id: roomId });
+        delete state.unreadByRoom[roomId];
+        state.notifications.forEach((n) => {
+          if (n.type === 'message' && n.related_id === roomId) n.is_read = true;
+        });
+        renderFriends();
+        renderRooms();
+        refreshHeaderNotifBadge();
+      } catch {}
+    };
+
+    const roomTitle = (room) => {
+      if (!room) return 'Pilih teman atau grup';
+      if (room.is_group) return room.name || 'Grup Belajar';
+      return room._peer?.display_name || (room._peer?.username ? `@${room._peer.username}` : (room.name || 'Chat Teman'));
+    };
+
+    const renderAuthGate = () => {
+      const signedOut = $('socialSignedOutCard');
+      const mainWrap = $('socialMainWrap');
+      if (!signedOut || !mainWrap) return;
+      if (!state.user) {
+        signedOut.classList.remove('hidden');
+        mainWrap.classList.add('hidden');
+      } else {
+        signedOut.classList.add('hidden');
+        mainWrap.classList.remove('hidden');
+      }
+    };
+
+    const renderProfile = () => {
+      const p = state.myProfile;
+      if (!p) return;
+      applyAvatarToEl($('socialMyAvatar'), p);
+      if ($('socialMyName')) $('socialMyName').textContent = p.display_name || p.username || 'Pelajar';
+      if ($('socialMyUsername')) $('socialMyUsername').textContent = `@${p.username || 'pelajar'}`;
+      if ($('socialMyBio')) $('socialMyBio').textContent = p.bio || 'Siap belajar bareng di StudyCode AI!';
+      const badge = $('socialMyStatusBadge');
+      const toggle = $('socialStatusToggleBtn');
+      const isFocus = p.status === 'focus';
+      if (badge) {
+        badge.textContent = isFocus ? 'Sedang Fokus' : 'Online';
+        badge.className = isFocus
+          ? 'text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold'
+          : 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold';
+      }
+      if (toggle) toggle.textContent = isFocus ? '🟢 Set Online' : '⏱ Set Fokus';
+    };
+
+    const renderChatHeader = () => {
+      const room = state.activeRoom;
+      const avEl = $('socialChatAvatar');
+      if (!room) {
+        avEl?.classList.add('hidden');
+        if ($('socialChatTitle')) $('socialChatTitle').textContent = 'Pilih teman atau grup';
+        if ($('socialChatSubtitle')) $('socialChatSubtitle').textContent = 'Klik teman untuk chat 1-on-1 atau buka grup belajar.';
+        return;
+      }
+      if ($('socialChatTitle')) $('socialChatTitle').textContent = roomTitle(room);
+      if (!room.is_group && room._peer) {
+        avEl?.classList.remove('hidden');
+        applyAvatarToEl(avEl, room._peer);
+        if ($('socialChatSubtitle')) $('socialChatSubtitle').textContent = formatLastSeen(room._peer);
+      } else {
+        avEl?.classList.add('hidden');
+        if ($('socialChatSubtitle')) $('socialChatSubtitle').textContent = 'Grup belajar real-time';
+      }
+    };
+
+    const renderFriends = () => {
+      const uid = state.user?.id;
+      const incoming = state.friendships.filter((f) => f.status === 'pending' && f.addressee_id === uid);
+      const outgoing = state.friendships.filter((f) => f.status === 'pending' && f.requester_id === uid);
+      const accepted = state.friendships.filter((f) => f.status === 'accepted');
+
+      const totalUnread = Object.values(state.unreadByRoom).reduce((a, b) => a + b, 0);
+      const navBadge = $('navSocialBadge');
+      if (navBadge) {
+        const count = incoming.length + totalUnread;
+        navBadge.textContent = count > 99 ? '99+' : String(count);
+        navBadge.classList.toggle('hidden', count === 0);
+      }
+
+      const incSec = $('socialIncomingSection');
+      const incList = $('socialIncomingList');
+      if (incSec && incList) {
+        incSec.classList.toggle('hidden', incoming.length === 0);
+        incList.innerHTML = incoming.map((f) => {
+          const p = state.profiles[f.requester_id] || { display_name: 'Pengguna', username: 'pelajar', avatar_color: '#6366f1' };
+          return `<div class="bg-slate-950 border border-amber-500/30 rounded-xl p-2.5 flex items-center gap-2.5">
+            ${avatarHtml(p, 'w-8 h-8', 'text-xs')}
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-semibold text-white truncate">${esc(p.display_name || p.username)}</p>
+              <p class="text-[10px] text-slate-400 truncate">@${esc(p.username)}</p>
+            </div>
+            <button type="button" data-social-accept="${esc(f.id)}" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold">✓</button>
+            <button type="button" data-social-reject="${esc(f.id)}" class="px-2 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 text-[11px] font-semibold">✕</button>
+          </div>`;
+        }).join('');
+      }
+
+      if ($('socialFriendsCount')) $('socialFriendsCount').textContent = String(accepted.length);
+      const list = $('socialFriendsList');
+      if (list) {
+        if (!accepted.length) {
+          list.innerHTML = `<div class="text-center py-6 px-3 text-xs text-slate-500 bg-slate-950/60 border border-slate-800/80 rounded-xl">Belum ada teman terhubung.<br/>Cari @username temanmu di atas untuk mulai belajar bareng!</div>`;
+        } else {
+          list.innerHTML = accepted.map((f) => {
+            const peerId = f.requester_id === uid ? f.addressee_id : f.requester_id;
+            const p = state.profiles[peerId] || { id: peerId, display_name: 'Teman', username: 'teman', avatar_color: '#6366f1', status: 'online' };
+            const isFocus = p.status === 'focus';
+            const directRoom = state.rooms.find((r) => !r.is_group && r._peer?.id === peerId);
+            const unread = directRoom ? (state.unreadByRoom[directRoom.id] || 0) : 0;
+            return `<button type="button" data-social-open-peer="${esc(peerId)}" class="w-full text-left bg-slate-950 hover:bg-slate-800/90 border border-slate-800 rounded-xl p-2.5 flex items-center gap-2.5 transition">
+              ${avatarHtml(p, 'w-9 h-9', 'text-xs')}
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-semibold text-white truncate">${esc(p.display_name || p.username)}</p>
+                <div class="flex items-center gap-1.5 mt-0.5">
+                  <span class="text-[10px] px-1.5 py-0.5 rounded-full ${isFocus ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}">${isFocus ? '⏱ Fokus' : '● Online'}</span>
+                  <span class="text-[10px] text-slate-400 truncate">@${esc(p.username)}</span>
+                </div>
+              </div>
+              ${unread > 0 ? `<span class="text-[10px] font-bold min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white grid place-items-center">${unread > 99 ? '99+' : unread}</span>` : '<span class="text-slate-400 text-xs">💬</span>'}
+            </button>`;
+          }).join('');
+        }
+      }
+
+      const outSec = $('socialOutgoingSection');
+      const outList = $('socialOutgoingList');
+      if (outSec && outList) {
+        outSec.classList.toggle('hidden', outgoing.length === 0);
+        outList.innerHTML = outgoing.map((f) => {
+          const p = state.profiles[f.addressee_id];
+          return `<div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+            <span class="text-slate-300 truncate">@${esc(p?.username || 'pengguna')}</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">Menunggu</span>
+          </div>`;
+        }).join('');
+      }
+    };
+
+    const renderRooms = () => {
+      const list = $('socialRoomsList');
+      if (!list) return;
+      if (!state.rooms.length) {
+        list.innerHTML = `<div class="text-center py-6 px-3 text-xs text-slate-500 bg-slate-950/60 border border-slate-800/80 rounded-xl">Belum ada ruang obrolan.<br/>Buat grup baru atau gabung dengan kode undangan.</div>`;
+        return;
+      }
+      list.innerHTML = state.rooms.map((r) => {
+        const active = state.activeRoom?.id === r.id;
+        const unread = state.unreadByRoom[r.id] || 0;
+        const leftIcon = !r.is_group && r._peer
+          ? avatarHtml(r._peer, 'w-9 h-9', 'text-xs')
+          : `<div class="w-9 h-9 rounded-xl ${r.is_group ? 'bg-indigo-600/25 text-indigo-300' : 'bg-sky-600/20 text-sky-300'} grid place-items-center text-sm shrink-0">${r.is_group ? '👥' : '💬'}</div>`;
+        return `<button type="button" data-social-open-room="${esc(r.id)}" class="w-full text-left rounded-xl p-2.5 border transition flex items-center gap-2.5 ${active ? 'bg-indigo-600/20 border-indigo-500/40' : 'bg-slate-950 hover:bg-slate-800/90 border-slate-800'}">
+          ${leftIcon}
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-semibold text-white truncate">${esc(roomTitle(r))}</p>
+            <p class="text-[10px] text-slate-400 truncate">${r.is_group && r.invite_code ? `Kode: ${esc(r.invite_code)}` : (r.is_group ? 'Grup Belajar' : 'Chat 1-on-1')}</p>
+          </div>
+          ${unread > 0 ? `<span class="text-[10px] font-bold min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white grid place-items-center">${unread > 99 ? '99+' : unread}</span>` : ''}
+        </button>`;
+      }).join('');
+    };
+
+    const renderReplyBar = () => {
+      const bar = $('socialReplyBar');
+      const txt = $('socialReplyText');
+      if (!bar || !txt) return;
+      if (!state.replyTo) { bar.classList.add('hidden'); bar.classList.remove('flex'); return; }
+      txt.textContent = state.replyTo.content || state.replyTo.attachment_name || 'Lampiran';
+      bar.classList.remove('hidden');
+      bar.classList.add('flex');
+    };
+
+    const renderMessages = (autoScroll = true) => {
+      const box = $('socialMessagesList');
+      if (!box) return;
+      if (!state.activeRoom) {
+        box.innerHTML = `<div class="h-full min-h-[260px] grid place-items-center text-center text-slate-500 text-xs px-6">
+          <div><div class="text-3xl mb-2">💬</div><p class="font-semibold text-slate-300">Belum ada ruang dipilih</p><p class="mt-1">Pilih teman di daftar atau buat grup belajar baru untuk mulai berdiskusi.</p></div>
+        </div>`;
+        return;
+      }
+      if (!state.messages.length) {
+        box.innerHTML = `<div class="h-full min-h-[240px] grid place-items-center text-center text-slate-500 text-xs px-6">
+          <div><div class="text-2xl mb-1.5">✨</div><p class="text-slate-300 font-semibold">Mulai obrolan!</p><p class="mt-1">Kirim pesan teks, foto, file kode, atau ringkasan progres Pomodoro.</p></div>
+        </div>`;
+        return;
+      }
+      const uid = state.user?.id;
+      const msgMap = Object.fromEntries(state.messages.map((x) => [x.id, x]));
+      box.innerHTML = state.messages.map((m) => {
+        const isMe = m.sender_id === uid;
+        const sender = state.profiles[m.sender_id];
+        const senderHeader = !isMe && state.activeRoom.is_group && sender
+          ? `<div class="flex items-center gap-1.5 mb-1">${avatarHtml(sender, 'w-5 h-5', 'text-[9px]', 'rounded-full')}<p class="text-[10px] font-bold" style="color:${esc(sender.avatar_color || '#818cf8')}">${esc(sender.display_name || sender.username)}</p></div>`
+          : '';
+        const replied = m.reply_to_id ? msgMap[m.reply_to_id] : null;
+        const replyQuoteHtml = replied
+          ? `<div class="mb-1.5 pl-2 border-l-2 ${isMe ? 'border-white/70 text-white/80' : 'border-indigo-400 text-slate-300'} text-[10.5px] opacity-90 truncate max-w-full">${esc(replied.content || replied.attachment_name || 'Lampiran')}</div>`
+          : '';
+        let attachmentHtml = '';
+        if (m.attachment_url && m.attachment_type === 'image') {
+          attachmentHtml = `<button type="button" data-social-lightbox="${esc(m.attachment_url)}" data-social-caption="${esc(m.attachment_name || '')}" class="block mb-1.5 rounded-lg overflow-hidden border border-white/10">
+            <img src="${esc(m.attachment_url)}" alt="${esc(m.attachment_name || 'gambar')}" class="max-w-[240px] max-h-60 object-cover rounded-lg hover:opacity-95 transition" loading="lazy" />
+          </button>`;
+        } else if (m.attachment_url) {
+          const icon = m.attachment_type === 'code' ? '⟨/⟩' : '📄';
+          attachmentHtml = `<div class="mb-1.5 flex items-center gap-2 rounded-lg px-2.5 py-2 bg-black/25 border border-white/10">
+            <span class="text-sm shrink-0">${icon}</span>
+            <span class="text-[11px] font-semibold truncate flex-1">${esc(m.attachment_name || 'Dokumen')}</span>
+            <a href="${esc(m.attachment_url)}" target="_blank" rel="noopener noreferrer" download="${esc(m.attachment_name || 'file')}" class="text-[10.5px] underline text-sky-300 hover:text-white shrink-0">Unduh</a>
+          </div>`;
+        }
+        let bodyHtml = '';
+        if (m.message_type === 'code') {
+          bodyHtml = `<div class="rounded-lg p-2.5 bg-[#070b14] border border-slate-700/80 text-slate-100">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[9px] font-bold uppercase tracking-wider text-sky-400">KODE</span>
+              <button type="button" data-social-copy-msg="${esc(m.id)}" class="text-[10px] text-slate-300 hover:text-white underline">Salin</button>
+            </div>
+            <pre class="font-mono text-[11px] leading-relaxed overflow-x-auto whitespace-pre-wrap break-words">${esc(m.content)}</pre>
+          </div>`;
+        } else if (m.message_type === 'progress') {
+          bodyHtml = `<div class="space-y-1">
+            <p class="text-[9px] font-bold uppercase tracking-wider text-emerald-300">⚡ PROGRES BELAJAR</p>
+            <p class="text-xs whitespace-pre-wrap break-words">${esc(m.content)}</p>
+          </div>`;
+        } else if (m.content) {
+          bodyHtml = `<p class="text-xs whitespace-pre-wrap break-words">${esc(m.content)}</p>`;
+        }
+        const bubbleClass = m.message_type === 'progress'
+          ? 'bg-emerald-950/50 border border-emerald-500/40 text-emerald-50'
+          : (isMe ? 'bg-indigo-600 text-white border border-indigo-500/40' : 'bg-slate-800/90 text-slate-100 border border-slate-700');
+        const checkHtml = isMe ? `<span class="ml-1 ${m.is_read ? 'text-sky-200' : 'opacity-65'}" title="${m.is_read ? 'Dibaca' : 'Terkirim'}">${m.is_read ? '✓✓' : '✓'}</span>` : '';
+        return `<div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
+          <div class="max-w-[85%] rounded-2xl px-3 py-2 ${bubbleClass}">
+            ${senderHeader}
+            ${replyQuoteHtml}
+            ${attachmentHtml}
+            ${bodyHtml}
+            <div class="flex items-center justify-end gap-2 mt-1 text-[9.5px] opacity-80">
+              <button type="button" data-social-reply-msg="${esc(m.id)}" title="Balas" class="hover:opacity-100 opacity-75">↩</button>
+              ${isMe ? `<button type="button" data-social-del-msg="${esc(m.id)}" title="Hapus" class="hover:text-rose-200 opacity-75">🗑</button>` : ''}
+              <span>${esc(formatTimeShort(m.created_at))}${checkHtml}</span>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+      if (autoScroll) box.scrollTop = box.scrollHeight;
+    };
+
+    const renderAll = () => {
+      renderAuthGate();
+      renderProfile();
+      renderChatHeader();
+      renderFriends();
+      renderRooms();
+      renderMessages();
+      refreshHeaderNotifBadge();
+    };
+
+    const openRoom = async (room) => {
+      if (!sb || !room) return;
+      state.activeRoom = room;
+      state.replyTo = null;
+      renderReplyBar();
+      renderChatHeader();
+      const actions = $('socialChatActions');
+      const copyBtn = $('socialCopyInviteBtn');
+      if (actions && copyBtn) {
+        if (room.is_group && room.invite_code) {
+          actions.classList.remove('hidden'); actions.classList.add('flex');
+          copyBtn.classList.remove('hidden');
+          copyBtn.textContent = `Kode: ${room.invite_code} (Salin)`;
+        } else {
+          actions.classList.add('hidden');
+          copyBtn.classList.add('hidden');
+        }
+      }
+      if ($('socialMsgInput')) $('socialMsgInput').disabled = false;
+      if ($('socialSendBtn')) $('socialSendBtn').disabled = false;
+      if ($('socialAttachBtn')) $('socialAttachBtn').disabled = false;
+      renderRooms();
+      const box = $('socialMessagesList');
+      if (box) box.innerHTML = `<p class="text-xs text-slate-400 text-center py-10">Memuat pesan...</p>`;
+      try {
+        const { data, error } = await sb.from('messages').select('*').eq('room_id', room.id).order('created_at', { ascending: true }).limit(200);
+        if (error) throw error;
+        state.messages = data || [];
+        await fetchProfilesByIds(state.messages.map((m) => m.sender_id));
+        renderMessages();
+        subscribeRoomMessages(room.id);
+        void markRoomRead(room.id);
+      } catch (err) {
+        showError(err?.message || 'Gagal memuat pesan.');
+        if (box) box.innerHTML = `<p class="text-xs text-rose-300 text-center py-10">Gagal memuat pesan.</p>`;
+      }
+    };
+
+    const openDirectWithPeer = async (peerId) => {
+      if (!sb || !peerId) return;
+      try {
+        const { data: rpcRoom, error } = await sb.rpc('get_or_create_direct_room', { target_user_id: peerId });
+        if (error) throw error;
+        const roomId = typeof rpcRoom === 'string' ? rpcRoom : rpcRoom?.id;
+        await loadSocialData(true);
+        const room = state.rooms.find((r) => r.id === roomId) || (rpcRoom && typeof rpcRoom === 'object' ? { ...rpcRoom, _peer: state.profiles[peerId] } : { id: roomId, is_group: false, _peer: state.profiles[peerId] });
+        await openRoom(room);
+      } catch (err) {
+        showError(err?.message || 'Gagal membuka obrolan.');
+      }
+    };
+
+    const setStatus = async (status) => {
+      if (!sb || !state.user) return;
+      const safe = status === 'focus' ? 'focus' : 'online';
+      try {
+        await sb.from('profiles').update({ status: safe, last_seen: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', state.user.id);
+        if (state.myProfile) { state.myProfile.status = safe; renderProfile(); }
+      } catch {}
+    };
+
+    const uploadFileToBucket = async (bucket, filePath, file) => {
+      const { error } = await sb.storage.from(bucket).upload(filePath, file, { upsert: true, contentType: file.type || undefined });
+      if (error) {
+        if (/bucket not found/i.test(error.message || '')) {
+          throw new Error(`Bucket Storage "${bucket}" belum dibuat. Jalankan SQL v2 di Supabase.`);
+        }
+        throw error;
+      }
+      const { data } = sb.storage.from(bucket).getPublicUrl(filePath);
+      return data.publicUrl;
+    };
+
+    const openShareModal = async ({ title, content, messageType = 'code' }) => {
+      if (!sb || !state.user) {
+        notify('Masuk akun Supabase terlebih dahulu untuk berbagi ke teman.', 'warning');
+        return;
+      }
+      state.pendingShare = { title, content, messageType };
+      await loadSocialData(true);
+      const modal = $('socialShareModal');
+      const list = $('socialShareRoomList');
+      if (!modal || !list) return;
+      if ($('socialShareTitle')) $('socialShareTitle').textContent = title || 'Bagikan ke Teman';
+      if ($('socialSharePreview')) $('socialSharePreview').textContent = String(content || '').slice(0, 260);
+      if (!state.rooms.length) {
+        list.innerHTML = `<div class="text-xs text-slate-400 text-center py-4">Belum ada ruang obrolan. Tambahkan teman atau buat grup di tab <b>Teman</b> terlebih dahulu.</div>`;
+      } else {
+        list.innerHTML = state.rooms.map((r) => `<button type="button" data-social-share-room="${esc(r.id)}" class="w-full text-left bg-slate-950 hover:bg-indigo-600/20 border border-slate-800 hover:border-indigo-500/40 rounded-xl px-3 py-2.5 flex items-center justify-between transition">
+          <span class="text-xs font-semibold text-white truncate">${r.is_group ? '👥 ' : '💬 '}${esc(roomTitle(r))}</span>
+          <span class="text-[11px] text-indigo-300 shrink-0 ml-2">Kirim →</span>
+        </button>`).join('');
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('grid');
+    };
+
+    const bindEvents = () => {
+      $('socialErrorClose')?.addEventListener('click', () => showError(''));
+      $('socialRefreshBtn')?.addEventListener('click', () => void loadSocialData(false));
+      $('socialReplyCancelBtn')?.addEventListener('click', () => { state.replyTo = null; renderReplyBar(); });
+      $('socialTabFriends')?.addEventListener('click', () => {
+        state.leftTab = 'friends';
+        $('socialFriendsPane')?.classList.remove('hidden');
+        $('socialRoomsPane')?.classList.add('hidden');
+        $('socialTabFriends').className = 'text-xs font-semibold py-1.5 rounded-lg bg-indigo-600 text-white transition';
+        $('socialTabRooms').className = 'text-xs font-semibold py-1.5 rounded-lg text-slate-400 hover:text-white transition';
+      });
+      $('socialTabRooms')?.addEventListener('click', () => {
+        state.leftTab = 'rooms';
+        $('socialRoomsPane')?.classList.remove('hidden');
+        $('socialFriendsPane')?.classList.add('hidden');
+        $('socialTabRooms').className = 'text-xs font-semibold py-1.5 rounded-lg bg-indigo-600 text-white transition';
+        $('socialTabFriends').className = 'text-xs font-semibold py-1.5 rounded-lg text-slate-400 hover:text-white transition';
+      });
+
+      $('socialStatusToggleBtn')?.addEventListener('click', () => {
+        const next = state.myProfile?.status === 'focus' ? 'online' : 'focus';
+        void setStatus(next);
+      });
+
+      // Avatar upload in Profile Modal
+      $('socialProfUploadBtn')?.addEventListener('click', () => $('socialProfAvatarFile')?.click());
+      $('socialProfAvatarFile')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file || !sb || !state.user) return;
+        const st = $('socialProfUploadStatus');
+        if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+          if (st) st.textContent = 'Format tidak didukung. Pilih JPG, PNG, atau WebP.';
+          e.target.value = '';
+          return;
+        }
+        if (file.size > MAX_AVATAR_BYTES) {
+          if (st) st.textContent = 'Ukuran terlalu besar! Maksimal 2 MB.';
+          e.target.value = '';
+          return;
+        }
+        if (st) st.textContent = 'Mengunggah foto...';
+        try {
+          const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+          const path = `${state.user.id}/avatar_${Date.now()}.${ext}`;
+          const url = await uploadFileToBucket('avatars', path, file);
+          state.pendingAvatarUrl = url;
+          applyAvatarToEl($('socialProfAvatarPreview'), { ...state.myProfile, avatar_url: url });
+          if (st) st.textContent = 'Foto siap! Klik Simpan Profil.';
+        } catch (err) {
+          if (st) st.textContent = err?.message || 'Gagal mengunggah foto.';
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      $('socialEditProfileBtn')?.addEventListener('click', () => {
+        if (!state.myProfile) return;
+        state.pendingAvatarUrl = state.myProfile.avatar_url || null;
+        $('socialProfUsername').value = state.myProfile.username || '';
+        $('socialProfDisplayName').value = state.myProfile.display_name || '';
+        $('socialProfBio').value = state.myProfile.bio || '';
+        $('socialProfColor').value = state.myProfile.avatar_color || '#6366f1';
+        if ($('socialProfUploadStatus')) $('socialProfUploadStatus').textContent = 'JPG, PNG, atau WebP maks 2 MB.';
+        applyAvatarToEl($('socialProfAvatarPreview'), state.myProfile);
+        $('socialProfileModal').classList.remove('hidden');
+        $('socialProfileModal').classList.add('grid');
+      });
+      $('socialProfileCloseBtn')?.addEventListener('click', () => {
+        $('socialProfileModal').classList.add('hidden');
+        $('socialProfileModal').classList.remove('grid');
+      });
+      $('socialProfileForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!sb || !state.user) return;
+        try {
+          const patch = {
+            username: $('socialProfUsername').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, ''),
+            display_name: $('socialProfDisplayName').value.trim(),
+            bio: $('socialProfBio').value.trim(),
+            avatar_color: $('socialProfColor').value || '#6366f1',
+            updated_at: new Date().toISOString()
+          };
+          if (state.pendingAvatarUrl) patch.avatar_url = state.pendingAvatarUrl;
+          if (patch.username.length < 3) { showError('Username minimal 3 karakter (huruf kecil, angka, underscore).'); return; }
+          const { data, error } = await sb.from('profiles').update(patch).eq('id', state.user.id).select('*').single();
+          if (error) throw error;
+          state.myProfile = data; state.profiles[data.id] = data;
+          renderProfile();
+          $('socialProfileModal').classList.add('hidden');
+          $('socialProfileModal').classList.remove('grid');
+          notify('Profil sosial diperbarui!', 'success');
+        } catch (err) {
+          showError(err?.message || 'Gagal memperbarui profil.');
+        }
+      });
+
+      // Chat attachment upload
+      $('socialAttachBtn')?.addEventListener('click', () => $('socialFileInput')?.click());
+      $('socialFileInput')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file || !sb || !state.user || !state.activeRoom || state.uploading) return;
+        if (file.size > MAX_FILE_BYTES) {
+          showError('Ukuran file maksimal 10 MB.');
+          e.target.value = '';
+          return;
+        }
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const isImg = IMAGE_EXTS.has(ext) || file.type.startsWith('image/');
+        const isCode = CODE_EXTS.has(ext);
+        const attType = isImg ? 'image' : (isCode ? 'code' : 'file');
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const path = `${state.user.id}/${state.activeRoom.id}_${Date.now()}_${safeName}`;
+
+        state.uploading = true;
+        $('socialUploadBar')?.classList.remove('hidden');
+        if ($('socialUploadText')) $('socialUploadText').textContent = `Mengunggah ${file.name}...`;
+        try {
+          const publicUrl = await uploadFileToBucket('chat-attachments', path, file);
+          const input = $('socialMsgInput');
+          const caption = (input?.value || '').trim();
+          const payload = {
+            room_id: state.activeRoom.id,
+            sender_id: state.user.id,
+            content: caption || (isImg ? '' : `Lampiran: ${file.name}`),
+            message_type: 'text',
+            attachment_url: publicUrl,
+            attachment_name: file.name,
+            attachment_type: attType,
+            reply_to_id: state.replyTo?.id || null
+          };
+          const { data, error } = await sb.from('messages').insert(payload).select('*').single();
+          if (error) throw error;
+          if (input) input.value = '';
+          state.replyTo = null;
+          renderReplyBar();
+          if (data && !state.messages.some((m) => m.id === data.id)) {
+            state.messages.push(data);
+            renderMessages();
+          }
+        } catch (err) {
+          showError(err?.message || 'Gagal mengunggah lampiran.');
+        } finally {
+          state.uploading = false;
+          $('socialUploadBar')?.classList.add('hidden');
+          e.target.value = '';
+        }
+      });
+
+      $('socialSearchForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const q = $('socialSearchInput').value.trim().replace(/^@/, '');
+        const resBox = $('socialSearchResults');
+        if (!q || !sb || !state.user || !resBox) return;
+        resBox.classList.remove('hidden');
+        resBox.innerHTML = `<p class="text-[11px] text-slate-400 py-2">Mencari @${esc(q)}...</p>`;
+        try {
+          const { data, error } = await sb.from('profiles').select('*').ilike('username', `%${q}%`).neq('id', state.user.id).limit(10);
+          if (error) throw error;
+          if (!data?.length) {
+            resBox.innerHTML = `<p class="text-[11px] text-slate-500 py-2">Pengguna tidak ditemukan.</p>`;
+            return;
+          }
+          resBox.innerHTML = data.map((p) => {
+            const existing = state.friendships.find((f) => f.requester_id === p.id || f.addressee_id === p.id);
+            const actionHtml = existing
+              ? `<span class="text-[10px] px-2 py-1 rounded-lg bg-slate-800 text-slate-400">${existing.status === 'accepted' ? 'Teman' : 'Pending'}</span>`
+              : `<button type="button" data-social-add-user="${esc(p.id)}" class="text-[11px] px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">+ Tambah</button>`;
+            return `<div class="bg-slate-950 border border-indigo-500/30 rounded-xl p-2 flex items-center gap-2">
+              ${avatarHtml(p, 'w-8 h-8', 'text-xs', 'rounded-lg')}
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-semibold text-white truncate">${esc(p.display_name || p.username)}</p>
+                <p class="text-[10px] text-slate-400 truncate">@${esc(p.username)}</p>
+              </div>
+              ${actionHtml}
+            </div>`;
+          }).join('');
+        } catch (err) {
+          resBox.innerHTML = `<p class="text-[11px] text-rose-300 py-2">${esc(err?.message || 'Gagal mencari.')}</p>`;
+        }
+      });
+
+      const openGroupModal = (mode) => {
+        state.groupModalMode = mode;
+        $('socialGroupModalTitle').textContent = mode === 'create' ? 'Buat Grup Belajar Baru' : 'Gabung Grup via Kode';
+        $('socialGroupInputLabel').textContent = mode === 'create' ? 'Nama Grup Belajar' : 'Kode Undangan';
+        $('socialGroupInput').value = '';
+        $('socialGroupInput').placeholder = mode === 'create' ? 'mis. Pejuang Ujian Algoritma' : 'mis. A1B2C3';
+        $('socialGroupSubmitBtn').textContent = mode === 'create' ? 'Buat Grup' : 'Gabung';
+        $('socialGroupModal').classList.remove('hidden');
+        $('socialGroupModal').classList.add('grid');
+      };
+      $('socialNewGroupBtn')?.addEventListener('click', () => openGroupModal('create'));
+      $('socialJoinGroupBtn')?.addEventListener('click', () => openGroupModal('join'));
+      $('socialGroupCloseBtn')?.addEventListener('click', () => {
+        $('socialGroupModal').classList.add('hidden');
+        $('socialGroupModal').classList.remove('grid');
+      });
+      $('socialGroupForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const val = $('socialGroupInput').value.trim();
+        if (!val || !sb) return;
+        try {
+          const { data: rpcRoom, error } = state.groupModalMode === 'create'
+            ? await sb.rpc('create_group_room', { p_name: val })
+            : await sb.rpc('join_group_by_code', { p_invite_code: val.toUpperCase() });
+          if (error) throw error;
+          const roomId = typeof rpcRoom === 'string' ? rpcRoom : rpcRoom?.id;
+          $('socialGroupModal').classList.add('hidden');
+          $('socialGroupModal').classList.remove('grid');
+          notify(state.groupModalMode === 'create' ? 'Grup belajar dibuat!' : 'Berhasil bergabung ke grup!', 'success');
+          await loadSocialData(true);
+          const room = state.rooms.find((r) => r.id === roomId) || (rpcRoom && typeof rpcRoom === 'object' ? rpcRoom : null);
+          if (room) await openRoom(room);
+        } catch (err) {
+          showError(err?.message || 'Gagal memproses grup.');
+        }
+      });
+
+      $('socialShareCloseBtn')?.addEventListener('click', () => {
+        $('socialShareModal').classList.add('hidden');
+        $('socialShareModal').classList.remove('grid');
+      });
+
+      $('socialCopyInviteBtn')?.addEventListener('click', async () => {
+        const code = state.activeRoom?.invite_code;
+        if (!code) return;
+        try { await navigator.clipboard.writeText(code); notify(`Kode undangan ${code} disalin!`, 'success'); } catch {}
+      });
+
+      const setComposeType = (t) => {
+        state.msgType = t;
+        const input = $('socialMsgInput');
+        if (t === 'code') {
+          $('socialMsgTypeCode').className = 'text-[11px] px-2.5 py-1 rounded-lg bg-sky-600 text-white font-medium transition';
+          $('socialMsgTypeText').className = 'text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-medium transition';
+          input?.classList.add('font-mono');
+          if (input) { input.rows = 4; input.placeholder = 'Tempel potongan kode di sini...'; }
+        } else {
+          $('socialMsgTypeText').className = 'text-[11px] px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-medium transition';
+          $('socialMsgTypeCode').className = 'text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-medium transition';
+          input?.classList.remove('font-mono');
+          if (input) { input.rows = 2; input.placeholder = 'Tulis pesan untuk teman / grup...'; }
+        }
+      };
+      $('socialMsgTypeText')?.addEventListener('click', () => setComposeType('text'));
+      $('socialMsgTypeCode')?.addEventListener('click', () => setComposeType('code'));
+
+      $('socialMessageForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!sb || !state.user || !state.activeRoom || state.uploading) return;
+        const input = $('socialMsgInput');
+        const content = (input?.value || '').trim();
+        if (!content) return;
+        const btn = $('socialSendBtn');
+        if (btn) btn.disabled = true;
+        try {
+          const { data, error } = await sb.from('messages').insert({
+            room_id: state.activeRoom.id,
+            sender_id: state.user.id,
+            content,
+            message_type: state.msgType,
+            reply_to_id: state.replyTo?.id || null
+          }).select('*').single();
+          if (error) throw error;
+          if (input) input.value = '';
+          state.replyTo = null;
+          renderReplyBar();
+          if (data && !state.messages.some((m) => m.id === data.id)) {
+            state.messages.push(data);
+            renderMessages();
+          }
+        } catch (err) {
+          showError(err?.message || 'Gagal mengirim pesan.');
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+
+      document.addEventListener('click', async (e) => {
+        const lbBtn = e.target.closest('[data-social-lightbox]');
+        if (lbBtn) {
+          if (typeof window.openLightbox === 'function') window.openLightbox(lbBtn.dataset.socialLightbox, lbBtn.dataset.socialCaption || '');
+          return;
+        }
+        const replyBtn = e.target.closest('[data-social-reply-msg]');
+        if (replyBtn) {
+          const found = state.messages.find((x) => x.id === replyBtn.dataset.socialReplyMsg);
+          if (found) { state.replyTo = found; renderReplyBar(); $('socialMsgInput')?.focus(); }
+          return;
+        }
+        const delBtn = e.target.closest('[data-social-del-msg]');
+        if (delBtn && sb) {
+          if (!confirm('Hapus pesan ini secara permanen?')) return;
+          try {
+            const { error } = await sb.from('messages').delete().eq('id', delBtn.dataset.socialDelMsg);
+            if (error) throw error;
+            state.messages = state.messages.filter((x) => x.id !== delBtn.dataset.socialDelMsg);
+            renderMessages(false);
+          } catch (err) { showError(err?.message || 'Gagal menghapus pesan.'); }
+          return;
+        }
+        const addBtn = e.target.closest('[data-social-add-user]');
+        if (addBtn && sb && state.user) {
+          try {
+            const { error } = await sb.from('friendships').insert({ requester_id: state.user.id, addressee_id: addBtn.dataset.socialAddUser, status: 'pending' });
+            if (error) throw error;
+            notify('Permintaan teman dikirim!', 'success');
+            await loadSocialData(true);
+            $('socialSearchResults')?.classList.add('hidden');
+          } catch (err) { showError(err?.message || 'Gagal mengirim permintaan.'); }
+          return;
+        }
+        const accBtn = e.target.closest('[data-social-accept]');
+        if (accBtn && sb) {
+          try {
+            const { error } = await sb.from('friendships').update({ status: 'accepted' }).eq('id', accBtn.dataset.socialAccept);
+            if (error) throw error;
+            notify('Teman baru berhasil ditambahkan!', 'success');
+            await loadSocialData(true);
+          } catch (err) { showError(err?.message || 'Gagal menerima permintaan.'); }
+          return;
+        }
+        const rejBtn = e.target.closest('[data-social-reject]');
+        if (rejBtn && sb) {
+          try {
+            const { error } = await sb.from('friendships').update({ status: 'rejected' }).eq('id', rejBtn.dataset.socialReject);
+            if (error) throw error;
+            await loadSocialData(true);
+          } catch (err) { showError(err?.message || 'Gagal menolak permintaan.'); }
+          return;
+        }
+        const peerBtn = e.target.closest('[data-social-open-peer]');
+        if (peerBtn) { void openDirectWithPeer(peerBtn.dataset.socialOpenPeer); return; }
+        const roomBtn = e.target.closest('[data-social-open-room]');
+        if (roomBtn) {
+          const room = state.rooms.find((r) => r.id === roomBtn.dataset.socialOpenRoom);
+          if (room) void openRoom(room);
+          return;
+        }
+        const copyMsgBtn = e.target.closest('[data-social-copy-msg]');
+        if (copyMsgBtn) {
+          const m = state.messages.find((x) => x.id === copyMsgBtn.dataset.socialCopyMsg);
+          if (m) {
+            try { await navigator.clipboard.writeText(m.content); notify('Kode disalin!', 'success'); } catch {}
+          }
+          return;
+        }
+        const shareBtn = e.target.closest('[data-social-share-room]');
+        if (shareBtn && state.pendingShare && sb && state.user) {
+          try {
+            const { error } = await sb.from('messages').insert({
+              room_id: shareBtn.dataset.socialShareRoom,
+              sender_id: state.user.id,
+              content: state.pendingShare.content,
+              message_type: state.pendingShare.messageType
+            });
+            if (error) throw error;
+            $('socialShareModal').classList.add('hidden');
+            $('socialShareModal').classList.remove('grid');
+            state.pendingShare = null;
+            notify('Berhasil dibagikan ke ruang obrolan!', 'success');
+          } catch (err) { showError(err?.message || 'Gagal membagikan pesan.'); }
+        }
+      });
+
+      $('codeShareSocialBtn')?.addEventListener('click', () => {
+        const code = ($('codingCodeInput')?.value || '').trim();
+        if (!code) { notify('Tulis atau tempel kode di editor terlebih dahulu.', 'warning'); return; }
+        const lang = $('codingLang')?.value || 'Kode';
+        const q = ($('codingQuestionInput')?.value || '').trim();
+        const label = lang === 'C' ? 'main.c' : lang;
+        const content = q ? `// ${q} (${label})\n${code}` : `// ${label}\n${code}`;
+        void openShareModal({ title: 'Bagikan Kode ke Teman', content, messageType: 'code' });
+      });
+      $('pomoShareSocialBtn')?.addEventListener('click', () => {
+        const sessions = ($('pomoCountText')?.textContent || '0 sesi').trim();
+        const activeTask = ($('pomoTaskLabel')?.textContent || '').replace(/^📌\s*/, '').trim();
+        const summary = `Progres Belajar Hari Ini\n• Sesi Pomodoro: ${sessions}${activeTask && !$('pomoTaskLabel')?.classList.contains('hidden') ? `\n• ${activeTask}` : ''}`;
+        void openShareModal({ title: 'Bagikan Progres Pomodoro', content: summary, messageType: 'progress' });
+      });
+    };
+
+    bindEvents();
+
+    window.StudyCodeSocial = {
+      onAuthChanged(user) {
+        state.user = user || null;
+        if (!user) {
+          cleanupChannels();
+          state.myProfile = null;
+          state.friendships = [];
+          state.rooms = [];
+          state.messages = [];
+          state.notifications = [];
+          state.unreadByRoom = {};
+          state.activeRoom = null;
+          state.replyTo = null;
+          state.loadedOnce = false;
+          renderAll();
+          return;
+        }
+        renderAuthGate();
+        if (!state.loadedOnce) void loadSocialData(true);
+      },
+      onViewOpened() {
+        renderAuthGate();
+        if (state.user) void loadSocialData(false);
+      },
+      getUnreadNotifCount() {
+        return state.notifications.filter((n) => !n.is_read).length;
+      },
+      renderNotifSectionHtml() {
+        if (!state.notifications.length) return '';
+        const items = state.notifications.slice(0, 12).map((n) => {
+          const icon = n.type === 'friend_request' ? '👤' : (n.type === 'friend_accepted' ? '🤝' : (n.type === 'group_invite' ? '👥' : '💬'));
+          return `<button type="button" data-social-notif-id="${esc(n.id)}" data-social-notif-type="${esc(n.type)}" data-social-notif-rel="${esc(n.related_id || '')}" class="w-full text-left rounded-xl p-2.5 border transition ${n.is_read ? 'bg-slate-950/50 border-slate-800/80 opacity-75' : 'bg-indigo-950/30 border-indigo-500/40'} hover:bg-slate-800/70">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-semibold text-indigo-300">${icon} ${esc(n.title)}</span>
+              <span class="text-[9.5px] text-slate-500 shrink-0">${esc(formatRelShort(n.created_at))}</span>
+            </div>
+            <p class="text-[11px] text-slate-300 mt-0.5 line-clamp-2">${esc(n.body)}</p>
+          </button>`;
+        }).join('');
+        return `<div class="pb-2 mb-2 border-b border-slate-800 space-y-1.5">
+          <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-300 px-1">Komunitas &amp; Chat</p>
+          ${items}
+        </div>`;
+      },
+      bindNotifClicks(container, closePanel) {
+        container.querySelectorAll('[data-social-notif-id]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.socialNotifId;
+            const type = btn.dataset.socialNotifType;
+            const rel = btn.dataset.socialNotifRel;
+            const item = state.notifications.find((x) => x.id === id);
+            if (item && !item.is_read) {
+              item.is_read = true;
+              refreshHeaderNotifBadge();
+              if (sb) { try { await sb.from('notifications').update({ is_read: true }).eq('id', id); } catch {} }
+            }
+            if (closePanel) closePanel();
+            if (typeof window.switchView === 'function') window.switchView('social');
+            if ((type === 'message' || type === 'group_invite') && rel) {
+              await loadSocialData(true);
+              const r = state.rooms.find((x) => x.id === rel);
+              if (r) await openRoom(r);
+            }
+          });
+        });
+      },
+      async markAllNotifsRead() {
+        state.notifications.forEach((n) => { n.is_read = true; });
+        refreshHeaderNotifBadge();
+        if (sb && state.user) {
+          try { await sb.rpc('mark_all_notifications_read'); } catch {}
+        }
+      },
+      setStatus,
+      openShareModal
+    };
+  })();
 </script>
+
+<!-- Social Modals -->
+<div id="socialProfileModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm place-items-center p-4">
+  <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 class="text-sm font-bold text-white">Edit Profil Sosial</h3>
+      <button type="button" id="socialProfileCloseBtn" class="text-slate-400 hover:text-white text-sm">✕</button>
+    </div>
+    <form id="socialProfileForm" class="space-y-3">
+      <div class="flex items-center gap-3 pb-2 border-b border-slate-800">
+        <div id="socialProfAvatarPreview" class="w-14 h-14 rounded-2xl bg-indigo-600 text-white font-bold text-base grid place-items-center shrink-0 overflow-hidden">SC</div>
+        <div class="min-w-0 flex-1 space-y-1">
+          <input id="socialProfAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+          <button type="button" id="socialProfUploadBtn" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">📷 Ganti Foto (≤ 2 MB)</button>
+          <p id="socialProfUploadStatus" class="text-[10px] text-slate-400">JPG, PNG, atau WebP maks 2 MB.</p>
+        </div>
+      </div>
+      <div>
+        <label class="text-[11px] text-slate-400 block mb-1">Username (unik, huruf kecil/angka/_)</label>
+        <input id="socialProfUsername" type="text" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div>
+        <label class="text-[11px] text-slate-400 block mb-1">Nama Tampilan</label>
+        <input id="socialProfDisplayName" type="text" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div>
+        <label class="text-[11px] text-slate-400 block mb-1">Bio Singkat</label>
+        <input id="socialProfBio" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div>
+        <label class="text-[11px] text-slate-400 block mb-1">Warna Avatar</label>
+        <select id="socialProfColor" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500">
+          <option value="#6366f1">Indigo</option>
+          <option value="#0ea5e9">Sky Blue</option>
+          <option value="#10b981">Emerald</option>
+          <option value="#f59e0b">Amber</option>
+          <option value="#ec4899">Pink</option>
+          <option value="#8b5cf6">Violet</option>
+        </select>
+      </div>
+      <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2.5 rounded-xl transition">Simpan Profil</button>
+    </form>
+  </div>
+</div>
+
+<div id="socialGroupModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm place-items-center p-4">
+  <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 id="socialGroupModalTitle" class="text-sm font-bold text-white">Buat Grup Belajar</h3>
+      <button type="button" id="socialGroupCloseBtn" class="text-slate-400 hover:text-white text-sm">✕</button>
+    </div>
+    <form id="socialGroupForm" class="space-y-3">
+      <div>
+        <label id="socialGroupInputLabel" class="text-[11px] text-slate-400 block mb-1">Nama Grup</label>
+        <input id="socialGroupInput" type="text" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+      </div>
+      <button id="socialGroupSubmitBtn" type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2.5 rounded-xl transition">Buat Grup</button>
+    </form>
+  </div>
+</div>
+
+<div id="socialShareModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm place-items-center p-4">
+  <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+    <div class="flex items-center justify-between">
+      <h3 id="socialShareTitle" class="text-sm font-bold text-white">Bagikan ke Teman</h3>
+      <button type="button" id="socialShareCloseBtn" class="text-slate-400 hover:text-white text-sm">✕</button>
+    </div>
+    <pre id="socialSharePreview" class="max-h-28 overflow-auto rounded-xl bg-slate-950 border border-slate-800 p-2.5 font-mono text-[10.5px] text-slate-300 whitespace-pre-wrap break-words"></pre>
+    <p class="text-[11px] text-slate-400">Pilih teman atau grup tujuan:</p>
+    <div id="socialShareRoomList" class="max-h-56 overflow-y-auto space-y-1.5"></div>
+  </div>
+</div>
 </body>
 </html>

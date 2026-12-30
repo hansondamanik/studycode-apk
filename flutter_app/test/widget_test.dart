@@ -5,6 +5,7 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:studycode_mobile/main.dart';
 import 'package:studycode_mobile/models/extra_models.dart';
+import 'package:studycode_mobile/models/social_models.dart';
 import 'package:studycode_mobile/models/study_models.dart';
 import 'package:studycode_mobile/screens/coding_lab_screen.dart';
 import 'package:studycode_mobile/services/local_storage.dart';
@@ -571,5 +572,113 @@ void main() {
     final formatted = formatter.formatEditUpdate(oldVal, newVal);
     expect(formatted.text, 'int main() {\n    ');
     expect(formatted.selection.baseOffset, 17);
+  });
+
+  test('Social models parse JSON and expose helpers accurately', () {
+    final profile = UserProfile.fromJson({
+      'id': 'u1',
+      'username': 'budi_dev',
+      'display_name': 'Budi Santoso',
+      'avatar_color': '#10b981',
+      'bio': 'Belajar C & Flutter',
+      'status': 'focus',
+    });
+    expect(profile.effectiveName, 'Budi Santoso');
+    expect(profile.initials, 'BS');
+    expect(profile.statusLabel, 'Sedang Fokus');
+
+    final friendship = Friendship.fromJson({
+      'id': 'f1',
+      'requester_id': 'u1',
+      'addressee_id': 'u2',
+      'status': 'accepted',
+      'created_at': '2026-12-30T03:00:00Z',
+    });
+    expect(friendship.otherUserId('u1'), 'u2');
+    expect(friendship.otherUserId('u2'), 'u1');
+
+    final directRoom = ChatRoom.fromJson({
+      'id': 'r1',
+      'name': '',
+      'is_group': false,
+      'created_by': 'u1',
+      'created_at': '2026-12-30T03:00:00Z',
+    })..peerProfile = profile;
+    expect(directRoom.displayTitle, 'Budi Santoso');
+
+    final groupRoom = ChatRoom.fromJson({
+      'id': 'r2',
+      'name': 'Grup Algoritma',
+      'is_group': true,
+      'invite_code': 'ABC123',
+      'created_by': 'u1',
+      'created_at': '2026-12-30T03:00:00Z',
+    });
+    expect(groupRoom.displayTitle, 'Grup Algoritma');
+    expect(groupRoom.inviteCode, 'ABC123');
+
+    final codeMsg = SocialMessage.fromJson({
+      'id': 'm1',
+      'room_id': 'r2',
+      'sender_id': 'u1',
+      'content': 'int main() { return 0; }',
+      'message_type': 'code',
+      'created_at': '2026-12-30T03:15:00Z',
+    });
+    expect(codeMsg.isCode, isTrue);
+    expect(codeMsg.isProgress, isFalse);
+
+    final progressMsg = SocialMessage.fromJson({
+      'id': 'm2',
+      'room_id': 'r2',
+      'sender_id': 'u1',
+      'content': '2 sesi Pomodoro selesai',
+      'message_type': 'progress',
+      'created_at': '2026-12-30T03:20:00Z',
+    });
+    expect(progressMsg.isProgress, isTrue);
+    expect(progressMsg.isCode, isFalse);
+
+    final avatarProfile = UserProfile.fromJson({
+      'id': 'u2',
+      'username': 'siti_ai',
+      'display_name': 'Siti Aminah',
+      'avatar_url': 'https://example.com/avatars/siti.png',
+      'last_seen': DateTime.now().toUtc().toIso8601String(),
+      'status': 'online',
+    });
+    expect(avatarProfile.hasAvatar, isTrue);
+    expect(avatarProfile.lastSeenLabel, 'Online');
+
+    final imgMsg = SocialMessage.fromJson({
+      'id': 'm3',
+      'room_id': 'r2',
+      'sender_id': 'u2',
+      'content': '',
+      'attachment_url': 'https://example.com/chat/photo.png',
+      'attachment_name': 'photo.png',
+      'attachment_type': 'image',
+      'is_read': true,
+      'reply_to_id': 'm1',
+      'created_at': '2026-12-30T04:00:00Z',
+    });
+    expect(imgMsg.hasAttachment, isTrue);
+    expect(imgMsg.isImageAttachment, isTrue);
+    expect(imgMsg.isRead, isTrue);
+    expect(imgMsg.replyToId, 'm1');
+
+    final notif = SocialNotification.fromJson({
+      'id': 'n1',
+      'user_id': 'u1',
+      'type': 'message',
+      'title': 'Pesan Baru',
+      'body': 'Halo!',
+      'is_read': false,
+      'related_id': 'r2',
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    expect(notif.isRead, isFalse);
+    expect(notif.relatedId, 'r2');
+    expect(notif.timeLabel, 'Baru saja');
   });
 }

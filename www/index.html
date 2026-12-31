@@ -10125,6 +10125,8 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
     const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
     const CODE_EXTS = new Set(['c', 'h', 'cpp', 'cc', 'py', 'js', 'ts', 'html', 'css', 'dart', 'java', 'json', 'sql', 'md', 'php', 'go', 'rs', 'sh']);
+    const CHAT_ATTACHMENT_URL_TTL_SECONDS = 60 * 60;
+    const CHAT_ATTACHMENT_PATH_RE = /^([0-9a-f-]{36})\/([0-9a-f-]{36})_[a-z0-9._-]+$/i;
 
     const state = {
       user: null,
@@ -10227,6 +10229,42 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       if (!msg) { bar.classList.add('hidden'); return; }
       txt.textContent = msg;
       bar.classList.remove('hidden');
+    };
+    const prepareMessagesForDisplay = async (messages) => {
+      let failedCount = 0;
+      const prepared = await Promise.all(messages.map(async (message) => {
+        const path = message.attachment_url;
+        if (!path) return { ...message, attachment_display_url: '' };
+        const match = CHAT_ATTACHMENT_PATH_RE.exec(path);
+        if (!match || match[2].toLowerCase() !== String(message.room_id).toLowerCase()) {
+          failedCount++;
+          console.warn('Path lampiran chat tidak valid; URL tidak ditampilkan:', message.id);
+          return { ...message, attachment_display_url: '' };
+        }
+        const signedOptions = ['file', 'code'].includes(message.attachment_type) ? { download: true } : undefined;
+        const { data, error } = await sb.storage
+          .from('chat-attachments')
+          .createSignedUrl(path, CHAT_ATTACHMENT_URL_TTL_SECONDS, signedOptions);
+        if (error) {
+          failedCount++;
+          console.error(`Gagal membuat URL lampiran untuk pesan ${message.id}:`, error.message);
+          return { ...message, attachment_display_url: '' };
+        }
+        if (!data?.signedUrl) {
+          failedCount++;
+          console.error(`Supabase tidak mengembalikan URL lampiran untuk pesan ${message.id}.`);
+          return { ...message, attachment_display_url: '' };
+        }
+        return { ...message, attachment_display_url: data.signedUrl };
+      }));
+      if (failedCount) showError(`${failedCount} lampiran tidak dapat dimuat atau bukan milik ruang ini.`);
+      return prepared;
+    };
+    const appendMessageToState = async (message, autoScroll = true) => {
+      const [prepared] = await prepareMessagesForDisplay([message]);
+      if (state.activeRoom?.id !== prepared.room_id) return;
+      if (!state.messages.some((item) => item.id === prepared.id)) state.messages.push(prepared);
+      renderMessages(autoScroll);
     };
     const notify = (msg, type = 'info') => {
       if (typeof window.showToast === 'function') window.showToast(msg, type);
@@ -10481,15 +10519,22 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
             if (!state.profiles[msg.sender_id]) {
               try { await fetchProfilesByIds([msg.sender_id]); } catch {}
             }
-            state.messages.push(msg);
-            renderMessages();
+            await appendMessageToState(msg);
             if (msg.sender_id !== state.user?.id && document.body.getAttribute('data-active-view') === 'social') {
               void markRoomRead(roomId);
             }
           } else if (payload.eventType === 'UPDATE') {
             const updated = payload.new;
             const idx = state.messages.findIndex((m) => m.id === updated?.id);
-            if (idx !== -1) { state.messages[idx] = updated; renderMessages(false); }
+            if (idx !== -1) {
+              const current = state.messages[idx];
+              state.messages[idx] = { ...current, ...updated };
+              if (updated.attachment_url !== current.attachment_url) {
+                const [prepared] = await prepareMessagesForDisplay([state.messages[idx]]);
+                state.messages[idx] = prepared;
+              }
+              renderMessages(false);
+            }
           } else if (payload.eventType === 'DELETE') {
             const oldId = payload.old?.id;
             if (oldId) { state.messages = state.messages.filter((m) => m.id !== oldId); renderMessages(false); }
@@ -10880,8 +10925,15 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         const replyQuoteHtml = replied
           ? `<div class="mb-1.5 pl-2 border-l-2 ${isMe ? 'border-white/70 text-white/80' : 'border-indigo-400 text-slate-300'} text-[10.5px] opacity-90 truncate max-w-full">${esc(replied.content || replied.attachment_name || 'Lampiran')}</div>`
           : '';
+        const attachmentUrl = m.attachment_display_url;
         let attachmentHtml = '';
-        if (m.attachment_url && m.attachment_type === 'audio') {
+        if (m.attachment_url && !attachmentUrl) {
+          attachmentHtml = `<div class="mb-1.5 flex items-center gap-2 rounded-lg px-2.5 py-2 bg-black/25 border border-white/10">
+            <span class="text-sm shrink-0">📄</span>
+            <span class="text-[11px] font-semibold truncate flex-1">${esc(m.attachment_name || 'Lampiran')}</span>
+            <span class="text-[10px] text-slate-400">Tidak tersedia</span>
+          </div>`;
+        } else if (attachmentUrl && m.attachment_type === 'audio') {
           const durLabel = m.audio_duration ? fmtDur(m.audio_duration) : '';
           attachmentHtml = `<div class="mb-1.5 flex items-center gap-2 rounded-xl px-2.5 py-2 bg-black/25 border border-white/10 min-w-[210px]">
             <button type="button" data-voice-play="${esc(m.id)}" class="w-8 h-8 rounded-full bg-indigo-500 hover:bg-indigo-400 text-white text-xs grid place-items-center shrink-0">▶</button>
@@ -10889,18 +10941,18 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
               <div class="h-1.5 rounded-full bg-white/15 overflow-hidden"><div data-voice-bar="${esc(m.id)}" class="h-full bg-sky-300 w-0 transition-all"></div></div>
               <div class="flex justify-between text-[9.5px] opacity-80 mt-1"><span>Voice Note</span><span data-voice-dur="${esc(m.id)}">${esc(durLabel)}</span></div>
             </div>
-            <audio id="voice-audio-${esc(m.id)}" src="${esc(m.attachment_url)}" preload="metadata" class="hidden"></audio>
+            <audio id="voice-audio-${esc(m.id)}" src="${esc(attachmentUrl)}" preload="metadata" class="hidden"></audio>
           </div>`;
-        } else if (m.attachment_url && m.attachment_type === 'image') {
-          attachmentHtml = `<button type="button" data-social-lightbox="${esc(m.attachment_url)}" data-social-caption="${esc(m.attachment_name || '')}" class="block mb-1.5 rounded-lg overflow-hidden border border-white/10">
-            <img src="${esc(m.attachment_url)}" alt="${esc(m.attachment_name || 'gambar')}" class="max-w-[240px] max-h-60 object-cover rounded-lg hover:opacity-95 transition" loading="lazy" />
+        } else if (attachmentUrl && m.attachment_type === 'image') {
+          attachmentHtml = `<button type="button" data-social-lightbox="${esc(attachmentUrl)}" data-social-caption="${esc(m.attachment_name || '')}" class="block mb-1.5 rounded-lg overflow-hidden border border-white/10">
+            <img src="${esc(attachmentUrl)}" alt="${esc(m.attachment_name || 'gambar')}" class="max-w-[240px] max-h-60 object-cover rounded-lg hover:opacity-95 transition" loading="lazy" />
           </button>`;
-        } else if (m.attachment_url) {
+        } else if (attachmentUrl) {
           const icon = m.attachment_type === 'code' ? '⟨/⟩' : '📄';
           attachmentHtml = `<div class="mb-1.5 flex items-center gap-2 rounded-lg px-2.5 py-2 bg-black/25 border border-white/10">
             <span class="text-sm shrink-0">${icon}</span>
             <span class="text-[11px] font-semibold truncate flex-1">${esc(m.attachment_name || 'Dokumen')}</span>
-            <a href="${esc(m.attachment_url)}" target="_blank" rel="noopener noreferrer" download="${esc(m.attachment_name || 'file')}" class="text-[10.5px] underline text-sky-300 hover:text-white shrink-0">Unduh</a>
+            <a href="${esc(attachmentUrl)}" target="_blank" rel="noopener noreferrer" download="${esc(m.attachment_name || 'file')}" class="text-[10.5px] underline text-sky-300 hover:text-white shrink-0">Unduh</a>
           </div>`;
         }
         let bodyHtml = '';
@@ -11014,7 +11066,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       const { data, error } = await sb.from('messages').insert(safePayload).select('*').single();
       if (error) {
         if (/row-level security/i.test(error.message || '')) {
-          throw new Error('Ditolak RLS Supabase (tabel messages). Pastikan akunmu sudah menjadi anggota grup dan jalankan SQL 20261230_studycode_social_fix_rls.sql di SQL Editor Supabase.');
+          throw new Error('Ditolak RLS Supabase (tabel messages). Pastikan akunmu sudah menjadi anggota grup dan semua migration StudyCode, termasuk security_hardening, sudah dijalankan.');
         }
         throw error;
       }
@@ -11051,7 +11103,9 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           room.is_group ? fetchActiveRoomMembers(room.id) : Promise.resolve([])
         ]);
         if (msgRes.error) throw msgRes.error;
-        state.messages = msgRes.data || [];
+        const preparedMessages = await prepareMessagesForDisplay(msgRes.data || []);
+        if (state.activeRoom?.id !== room.id) return;
+        state.messages = preparedMessages;
         await Promise.all([fetchProfilesByIds(state.messages.map((m) => m.sender_id)), fetchRoomExtras()]);
         renderChatHeader();
         applyComposerPermissions();
@@ -11088,13 +11142,17 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     };
 
     const uploadFileToBucket = async (bucket, filePath, file) => {
-      const { error } = await sb.storage.from(bucket).upload(filePath, file, { upsert: true, contentType: file.type || undefined });
+      const { error } = await sb.storage.from(bucket).upload(filePath, file, {
+        upsert: bucket === 'avatars',
+        contentType: file.type || undefined
+      });
       if (error) {
         if (/bucket not found/i.test(error.message || '')) {
-          throw new Error(`Bucket Storage "${bucket}" belum dibuat. Jalankan SQL v2 di Supabase.`);
+          throw new Error(`Bucket Storage "${bucket}" belum dibuat. Jalankan semua migration Supabase secara berurutan.`);
         }
         throw error;
       }
+      if (bucket === 'chat-attachments') return filePath;
       const { data } = sb.storage.from(bucket).getPublicUrl(filePath);
       return data.publicUrl;
     };
@@ -11716,7 +11774,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           const { data, error } = await sb.rpc('toggle_pin_message', { p_message_id: pid });
           if (error) throw error;
           const idx = state.messages.findIndex((m) => m.id === pid);
-          if (idx !== -1 && data) state.messages[idx] = data;
+          if (idx !== -1 && data) state.messages[idx] = { ...state.messages[idx], ...data };
           renderMessages(false);
         } catch (err) { showError(err?.message || 'Gagal melepas sematan.'); }
       });
@@ -11760,7 +11818,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
             message_type: 'poll',
             poll_data: { question, options }
           });
-          if (data && !state.messages.some((m) => m.id === data.id)) { state.messages.push(data); renderMessages(); }
+          if (data) await appendMessageToState(data);
           $('socialPollForm').reset();
           $('socialPollModal')?.classList.add('hidden');
           $('socialPollModal')?.classList.remove('grid');
@@ -11817,7 +11875,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
               });
               state.replyTo = null;
               renderReplyBar();
-              if (data && !state.messages.some((m) => m.id === data.id)) { state.messages.push(data); renderMessages(); }
+              if (data) await appendMessageToState(data);
             } catch (err) {
               showError(err?.message || 'Gagal mengunggah pesan suara.');
             } finally {
@@ -11991,7 +12049,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         $('socialUploadBar')?.classList.remove('hidden');
         if ($('socialUploadText')) $('socialUploadText').textContent = `Mengunggah ${file.name}...`;
         try {
-          const publicUrl = await uploadFileToBucket('chat-attachments', path, file);
+          const attachmentPath = await uploadFileToBucket('chat-attachments', path, file);
           const input = $('socialMsgInput');
           const caption = (input?.value || '').trim();
           const payload = {
@@ -11999,7 +12057,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
             sender_id: state.user.id,
             content: caption || (isImg ? '' : `Lampiran: ${file.name}`),
             message_type: 'text',
-            attachment_url: publicUrl,
+            attachment_url: attachmentPath,
             attachment_name: file.name,
             attachment_type: attType,
             reply_to_id: state.replyTo?.id || null
@@ -12008,10 +12066,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           if (input) input.value = '';
           state.replyTo = null;
           renderReplyBar();
-          if (data && !state.messages.some((m) => m.id === data.id)) {
-            state.messages.push(data);
-            renderMessages();
-          }
+          if (data) await appendMessageToState(data);
         } catch (err) {
           showError(err?.message || 'Gagal mengunggah lampiran.');
         } finally {
@@ -12059,7 +12114,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         $('socialGroupModalTitle').textContent = mode === 'create' ? 'Buat Grup Belajar Baru' : 'Gabung Grup via Kode';
         $('socialGroupInputLabel').textContent = mode === 'create' ? 'Nama Grup Belajar' : 'Kode Undangan';
         $('socialGroupInput').value = '';
-        $('socialGroupInput').placeholder = mode === 'create' ? 'mis. Pejuang Ujian Algoritma' : 'mis. A1B2C3';
+        $('socialGroupInput').placeholder = mode === 'create' ? 'mis. Pejuang Ujian Algoritma' : 'Tempel kode undangan 32 karakter';
         $('socialGroupSubmitBtn').textContent = mode === 'create' ? 'Buat Grup' : 'Gabung';
         $('socialGroupModal').classList.remove('hidden');
         $('socialGroupModal').classList.add('grid');
@@ -12105,21 +12160,9 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
 
           let joinedRoom = null;
           const rpcRes = await sb.rpc('join_group_by_code', { p_invite_code: cleanCode });
-          if (!rpcRes.error && rpcRes.data) {
-            joinedRoom = rpcRes.data;
-          } else {
-            // Fallback direct lookup (case-insensitive) + insert using v3 RLS policies
-            const lookup = await sb.from('chat_rooms').select('*').eq('is_group', true).ilike('invite_code', cleanCode).maybeSingle();
-            if (lookup.error) throw rpcRes.error || lookup.error;
-            if (!lookup.data) {
-              throw new Error(`Grup dengan kode "${cleanCode}" tidak ditemukan. Periksa kembali kode undanganmu.`);
-            }
-            const insMem = await sb.from('chat_members').insert({ room_id: lookup.data.id, user_id: state.user.id });
-            if (insMem.error && insMem.error.code !== '23505') {
-              throw new Error(insMem.error.message || 'Gagal bergabung ke grup (403/RLS). Pastikan migrasi SQL v3 sudah dijalankan.');
-            }
-            joinedRoom = lookup.data;
-          }
+          if (rpcRes.error) throw rpcRes.error;
+          if (!rpcRes.data) throw new Error('Grup tidak ditemukan atau kode undangan tidak valid.');
+          joinedRoom = rpcRes.data;
 
           const roomId = typeof joinedRoom === 'string' ? joinedRoom : joinedRoom?.id;
           if (roomId) await ensureRoomMembership(roomId);
@@ -12182,10 +12225,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           if (input) input.value = '';
           state.replyTo = null;
           renderReplyBar();
-          if (data && !state.messages.some((m) => m.id === data.id)) {
-            state.messages.push(data);
-            renderMessages();
-          }
+          if (data) await appendMessageToState(data);
         } catch (err) {
           showError(err?.message || 'Gagal mengirim pesan.');
         } finally {
@@ -12255,7 +12295,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
             const { data, error } = await sb.rpc('toggle_pin_message', { p_message_id: mid });
             if (error) throw error;
             const idx = state.messages.findIndex((m) => m.id === mid);
-            if (idx !== -1 && data) state.messages[idx] = data;
+            if (idx !== -1 && data) state.messages[idx] = { ...state.messages[idx], ...data };
             renderMessages(false);
             notify(data?.is_pinned ? 'Pesan disematkan!' : 'Sematan dilepas.', 'success');
           } catch (err) { showError(err?.message || 'Gagal menyematkan pesan.'); }

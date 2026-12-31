@@ -232,6 +232,23 @@ class SocialMessage {
   bool get isFileAttachment =>
       hasAttachment && (attachmentType == 'file' || attachmentType == 'code');
 
+  SocialMessage withAttachmentUrl(String? url) => SocialMessage(
+        id: id,
+        roomId: roomId,
+        senderId: senderId,
+        content: content,
+        messageType: messageType,
+        attachmentUrl: url,
+        attachmentName: attachmentName,
+        attachmentType: attachmentType,
+        isRead: isRead,
+        replyToId: replyToId,
+        pollData: pollData,
+        isPinned: isPinned,
+        audioDuration: audioDuration,
+        createdAt: createdAt,
+      );
+
   String get timeLabel {
     final dt = DateTime.tryParse(createdAt)?.toLocal();
     if (dt == null) return '';

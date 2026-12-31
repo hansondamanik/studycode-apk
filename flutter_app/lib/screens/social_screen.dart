@@ -745,7 +745,7 @@ class _SocialScreenState extends State<SocialScreen>
           autofocus: true,
           textCapitalization: TextCapitalization.characters,
           decoration: const InputDecoration(
-            hintText: 'Masukkan kode undangan (6 karakter)',
+            hintText: 'Tempel kode undangan (32 karakter)',
           ),
         ),
         actions: [
@@ -2078,7 +2078,7 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
         _uploading = true;
         _error = null;
       });
-      final url = await _sharedSocialService.uploadStorageFile(
+      final attachmentPath = await _sharedSocialService.uploadStorageFile(
         widget.session,
         bucket: 'chat-attachments',
         path: storagePath,
@@ -2093,7 +2093,7 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
             ? caption
             : (isImg ? '' : 'Lampiran: ${file.name}'),
         messageType: 'text',
-        attachmentUrl: url,
+        attachmentUrl: attachmentPath,
         attachmentName: file.name,
         attachmentType: attType,
         replyToId: _replyTo?.id,
@@ -2415,7 +2415,7 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
       setState(() => _uploading = true);
       final name = 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
       final storagePath = '${widget.session.userId}/${widget.room.id}_$name';
-      final url = await _sharedSocialService.uploadStorageFile(
+      final attachmentPath = await _sharedSocialService.uploadStorageFile(
         widget.session,
         bucket: 'chat-attachments',
         path: storagePath,
@@ -2427,7 +2427,7 @@ class _SocialRoomPageState extends State<_SocialRoomPage> {
         roomId: widget.room.id,
         content: 'Pesan suara',
         messageType: 'voice',
-        attachmentUrl: url,
+        attachmentUrl: attachmentPath,
         attachmentName: name,
         attachmentType: 'audio',
         audioDuration: dur,

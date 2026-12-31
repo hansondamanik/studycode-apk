@@ -21,6 +21,13 @@ class SocialAuthExpiredException extends SocialException {
   ]);
 }
 
+class _CachedSignedUrl {
+  const _CachedSignedUrl(this.url, this.expiresAt);
+
+  final String url;
+  final DateTime expiresAt;
+}
+
 class SocialService {
   SocialService({
     http.Client? client,
@@ -29,6 +36,12 @@ class SocialService {
   }) : _client = client ?? http.Client();
 
   final http.Client _client;
+  final Map<String, _CachedSignedUrl> _signedAttachmentUrls = {};
+  static const _signedAttachmentUrlLifetime = Duration(hours: 1);
+  static final _chatAttachmentPath = RegExp(
+    r'^([0-9a-f-]{36})/([0-9a-f-]{36})_[a-z0-9._-]+$',
+    caseSensitive: false,
+  );
   Future<AuthSession?> Function({bool forceRefresh})? sessionProvider;
   Future<void> Function()? onSessionExpired;
 
@@ -294,7 +307,7 @@ class SocialService {
           'apikey': AppConfig.supabasePublishableKey,
           'Authorization': 'Bearer ${s.accessToken}',
           'Content-Type': contentType,
-          'x-upsert': 'true',
+          'x-upsert': bucket == 'avatars' ? 'true' : 'false',
         },
         body: bytes,
       ),
@@ -307,7 +320,7 @@ class SocialService {
       } catch (_) {}
       if (detail.toLowerCase().contains('bucket not found')) {
         throw SocialException(
-          'Bucket Storage "$bucket" belum dibuat. Jalankan SQL v2 atau buat bucket di Supabase Storage.',
+          'Bucket Storage "$bucket" belum dibuat. Jalankan semua migration Supabase secara berurutan.',
         );
       }
       throw SocialException(
@@ -316,7 +329,89 @@ class SocialService {
             : 'Gagal upload file (HTTP ${res.statusCode}).',
       );
     }
+    if (bucket == 'chat-attachments') return path;
     return '${AppConfig.supabaseUrl}/storage/v1/object/public/$bucket/$safePath';
+  }
+
+  Future<String> _createSignedStorageUrl(
+    AuthSession session, {
+    required String bucket,
+    required String path,
+    required bool download,
+  }) async {
+    final safePath = path
+        .split('/')
+        .map(Uri.encodeComponent)
+        .join('/');
+    final uri = Uri.parse(
+      '${AppConfig.supabaseUrl}/storage/v1/object/sign/$bucket/$safePath',
+    );
+    final res = await _sendWithAuthRetry(
+      session,
+      (s) => _client.post(
+        uri,
+        headers: _headers(s),
+        body: jsonEncode({
+          'expiresIn': _signedAttachmentUrlLifetime.inSeconds,
+          if (download) 'download': true,
+        }),
+      ),
+    );
+    _ensureOk(res);
+    final decoded = jsonDecode(res.body);
+    if (decoded is! Map) {
+      throw SocialException('URL lampiran tidak valid dari Storage.');
+    }
+    final signedPath =
+        (decoded['signedURL'] ?? decoded['signedUrl'] ?? '').toString();
+    if (signedPath.isEmpty) {
+      throw SocialException('Storage tidak mengembalikan URL lampiran.');
+    }
+    final parsed = Uri.parse(signedPath);
+    if (parsed.hasScheme) return signedPath;
+    final relativePath = signedPath.startsWith('/storage/v1/')
+        ? signedPath
+        : '/storage/v1${signedPath.startsWith('/') ? '' : '/'}$signedPath';
+    return Uri.parse(AppConfig.supabaseUrl).resolve(relativePath).toString();
+  }
+
+  Future<SocialMessage> _prepareMessageAttachment(
+    AuthSession session,
+    SocialMessage message,
+  ) async {
+    final path = message.attachmentUrl;
+    if (path == null || path.isEmpty) return message;
+    final match = _chatAttachmentPath.firstMatch(path);
+    if (match == null ||
+        match.group(2)?.toLowerCase() != message.roomId.toLowerCase()) {
+      throw SocialException('Path lampiran bukan milik ruang chat ini.');
+    }
+
+    final download = message.attachmentType == 'file' ||
+        message.attachmentType == 'code';
+    final cacheKey =
+        '${session.userId}:$path:${download ? 'download' : 'inline'}';
+    final now = DateTime.now();
+    _signedAttachmentUrls.removeWhere(
+      (_, cachedUrl) => !cachedUrl.expiresAt.isAfter(now),
+    );
+    final cached = _signedAttachmentUrls[cacheKey];
+    final refreshBefore = now.add(const Duration(minutes: 1));
+    if (cached != null && cached.expiresAt.isAfter(refreshBefore)) {
+      return message.withAttachmentUrl(cached.url);
+    }
+
+    final signedUrl = await _createSignedStorageUrl(
+      session,
+      bucket: 'chat-attachments',
+      path: path,
+      download: download,
+    );
+    _signedAttachmentUrls[cacheKey] = _CachedSignedUrl(
+      signedUrl,
+      now.add(_signedAttachmentUrlLifetime),
+    );
+    return message.withAttachmentUrl(signedUrl);
   }
 
   Future<void> touchLastSeen(AuthSession session) async {
@@ -712,7 +807,10 @@ class SocialService {
       (s) => _client.get(uri, headers: _headers(s)),
     );
     _ensureOk(res);
-    return _parseList(res.body).map(SocialMessage.fromJson).toList();
+    final messages = _parseList(res.body).map(SocialMessage.fromJson).toList();
+    return Future.wait(
+      messages.map((message) => _prepareMessageAttachment(session, message)),
+    );
   }
 
   Future<SocialMessage> sendMessage(
@@ -761,7 +859,10 @@ class SocialService {
     if (list.isEmpty) {
       throw SocialException('Pesan gagal dikirim.');
     }
-    return SocialMessage.fromJson(list.first);
+    return _prepareMessageAttachment(
+      session,
+      SocialMessage.fromJson(list.first),
+    );
   }
 
   Future<void> deleteMessage(AuthSession session, String messageId) async {
@@ -957,6 +1058,9 @@ class SocialService {
     final res = await _sendWithAuthRetry(session, (s) => _client.post(uri, headers: _headers(s), body: jsonEncode({'p_message_id': messageId})));
     _ensureOk(res);
     final decoded = jsonDecode(res.body);
-    return SocialMessage.fromJson(Map<String, dynamic>.from(decoded as Map));
+    return _prepareMessageAttachment(
+      session,
+      SocialMessage.fromJson(Map<String, dynamic>.from(decoded as Map)),
+    );
   }
 }

@@ -87,8 +87,8 @@ flutter build apk --release --split-per-abi
 
 Untuk menjalankan fitur cloud, autentikasi, dan chat secara penuh di proyek Supabase kamu sendiri:
 1. Buat proyek baru di [Supabase](https://supabase.com/).
-2. Jalankan skema SQL untuk tabel `user_workspaces`, `studycode_user_data`, `profiles`, `friendships`, `chat_rooms`, `chat_members`, `messages`, dan `notifications` beserta aturan **Row Level Security (RLS)**.
-3. Buat bucket Storage bernama **`avatars`** dan **`chat-attachments`**.
+2. Jalankan semua file SQL di `supabase/migrations` secara berurutan berdasarkan nama file, termasuk migration `20261231_studycode_security_hardening.sql` yang menerapkan pembatasan RLS dan Storage terbaru. Migration ini juga merotasi kode undangan grup lama; bagikan ulang kode yang baru.
+3. Pastikan bucket **`avatars`** dan **`chat-attachments`** terbentuk sesuai konfigurasi migration (`avatars` publik, lampiran chat privat).
 4. Aktifkan **Supabase Realtime** pada tabel `messages`, `friendships`, dan `notifications`.
 5. Sesuaikan `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` di dalam kode aplikasi.
 

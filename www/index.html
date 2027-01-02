@@ -1992,6 +1992,48 @@
             <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-xl transition flex-shrink-0">+ Matkul</button>
           </form>
 
+          <!-- Form Tambah Matkul Baru -->
+          <div id="addCourseForm" class="bg-[var(--sc-surface)] border border-[var(--sc-border)] rounded-2xl p-4 mb-4">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h4 class="text-sm font-semibold text-[var(--sc-text)]">Tambah Matkul</h4>
+              <button id="closeAddCourseBtn" class="text-[10px] text-slate-400 hover:text-[var(--sc-text)]">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 mb-3">
+              <input id="newCourseName" type="text" placeholder="Nama Matkul" class="sc-input flex-1 min-w-0" />
+              <input id="newCourseCode" type="text" placeholder="Kode/SKS" class="sc-input" />
+              <select id="newCourseColor" class="sc-input w-28">
+                <option value="#1257e3">Cobalt</option>
+                <option value="#176b39">Emerald</option>
+                <option value="#d4bd91">Amber</option>
+                <option value="#1552c8">Sky</option>
+                <option value="#c5221f">Rose</option>
+              </select>
+            </div>
+            <input id="newCourseTarget" type="text" placeholder="Target Minggu Ini (opsional)" class="sc-input flex-1" />
+            <div class="flex justify-end gap-2">
+              <button id="saveCourseBtn" class="bg-[var(--sc-accent)] text-white px-4 py-2 rounded-lg text-sm transition">Simpan</button>
+              <button id="cancelAddCourseBtn" class="bg-[var(--sc-surface)] text-slate-300 px-4 py-2 rounded-lg text-sm transition">Batal</button>
+            </div>
+          </div>
+
+          <!-- Grid Kartu Mata Kuliah -->
+          <div id="courseGrid" class="grid grid-cols-2 gap-2 mb-4"></div>
+
+          <!-- Panel Konteks AI -->
+          <div id="courseContextPanel" class="bg-[var(--sc-surface)] border border-[var(--sc-border)] rounded-2xl p-4 hidden">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="text-sm font-medium text-[var(--sc-text)]">Konteks AI</span>
+              <span id="activeCourseName" class="text-[11px] text-slate-400">-</span>
+            </div>
+            <p class="text-xs text-slate-400 mb-3" style="min-height: 32px;">Memilih matkul untuk mengunci AI ke konteks mata kuliah ini.</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button class="sc-btn sc-btn-sc-xs bg-[var(--sc-surface)/20] text-[var(--sc-text)] border border-[var(--sc-border)/30] rounded-lg px-3 py-1 text-xs transition">Tanya Konsep</button>
+              <button class="sc-btn sc-btn-sc-xs bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 rounded-lg px-3 py-1 text-xs transition">Brainstorming</button>
+              <button class="sc-btn sc-btn-sc-xs bg-amber-600/20 text-amber-300 border border-amber-500/30 rounded-lg px-3 py-1 text-xs transition">Latihan Kuis</button>
+              <button class="sc-btn sc-btn-sc-xs bg-rose-600/20 text-rose-300 border border-rose-500/30 rounded-lg px-3 py-1 text-xs transition">Cheat Sheet</button>
+            </div>
+          </div>
+
           <!-- Pilihan Matkul (Pills scroll horizontal di HP) -->
           <div id="studyCourseTabs" class="flex flex-nowrap overflow-x-auto gap-2 pb-1"></div>
 
@@ -6429,7 +6471,21 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       function buildSystemInstruction(mode) {
         const base = chatPrompts[mode] || chatPrompts.umum;
         const pendingCount = todos.filter((t) => !t.done).length;
-        return `${base}\n\nKONTEKS LANGSUNG WEB APP StudyCode AI:\n- Waktu lokal: ${nowDisplayStr()} (${todayStr()})\n- Menu aktif: ${activeView}\n- To-Do: ${pendingCount} belum selesai, ${todos.length - pendingCount} selesai\n- Catatan: ${notes.length} | Flashcard: ${flashcards.length}\n- Pomodoro: ${pomoInterval ? 'berjalan' : 'berhenti'}, sisa ${formatTime(pomoRemaining)}, ${pomoData.count} sesi hari ini.`;
+        // Tambahkan konteks mata kuliah jika aktif
+        let courseContext = '';
+        if (window.currentCourseAIContext) {
+          courseContext = `\n\nKONTEKS MATA KULIAH AKTIF:\n- Nama: ${window.currentCourseAIContext.courseName}`;
+          if (window.currentCourseAIContext.courseCode) {
+            courseContext += `\n- Kode: ${window.currentCourseAIContext.courseCode}`;
+          }
+          if (window.currentCourseAIContext.systemPrompt) {
+            courseContext += `\n- Petunjuk: ${window.currentCourseAIContext.systemPrompt}`;
+          }
+          if (window.currentCourseAIContext.attachmentsText) {
+            courseContext += `\n${window.currentCourseAIContext.attachmentsText}`;
+          }
+        }
+        return `${base}\n\nKONTEKS LANGSUNG WEB APP StudyCode AI:\n- Waktu lokal: ${nowDisplayStr()} (${todayStr()})\n- Menu aktif: ${activeView}\n- To-Do: ${pendingCount} belum selesai, ${todos.length - pendingCount} selesai\n- Catatan: ${notes.length} | Flashcard: ${flashcards.length}\n- Pomodoro: ${pomoInterval ? 'berjalan' : 'berhenti'}, sisa ${formatTime(pomoRemaining)}, ${pomoData.count} sesi hari ini.${courseContext}`;
       }
 
       function buildApiContentsFromHistory() {
@@ -9046,6 +9102,667 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     runGlobalSearch();
     updateExamClock();
     renderAnalytics();
+
+    // ================== STUDY HUB: RUANG MATA KULIAH ==================
+    // State & localStorage
+    const STORAGE_KEYS = {
+      courses: 'studyhub_courses',
+      activeCourse: 'studyhub_active_course'
+    };
+
+    let studyCourses = JSON.parse(localStorage.getItem(STORAGE_KEYS.courses) || '[]');
+    let activeCourse = JSON.parse(localStorage.getItem(STORAGE_KEYS.activeCourse) || 'null');
+
+    // Save state to localStorage
+    const saveStudyState = () => {
+      localStorage.setItem(STORAGE_KEYS.courses, JSON.stringify(studyCourses));
+      localStorage.setItem(STORAGE_KEYS.activeCourse, JSON.stringify(activeCourse));
+    };
+
+    // addCourse: Add new course via #addCourseForm
+    const addCourse = () => {
+      const nameEl = $('newCourseName');
+      const codeEl = $('newCourseCode');
+      const colorEl = $('newCourseColor');
+      const targetEl = $('newCourseTarget');
+
+      const name = (nameEl && nameEl.value.trim()) || '';
+      const code = (codeEl && codeEl.value.trim()) || '';
+      const color = colorEl ? colorEl.value : '#1257e3';
+
+      if (!name) {
+        alert('Masukkan nama mata kuliah');
+        return;
+      }
+
+      const course = {
+        id: `course_${Date.now()}`,
+        name,
+        code,
+        color,
+        chapters: [],
+        createdAt: new Date().toISOString()
+      };
+
+      studyCourses.push(course);
+      saveStudyState();
+      renderCourseGrid();
+      renderStudyCourses(); // refresh course list
+      nameEl.value = '';
+      codeEl.value = '';
+      // select the new course
+      selectCourse(course.id);
+    };
+
+    // selectCourse: Set active course and update UI
+    const selectCourse = (id) => {
+      activeCourse = studyCourses.find((c) => c.id === id) || null;
+      saveStudyState();
+
+      // Update active course name in courses card
+      const activeCourseNameEl = $('activeCourseName');
+      if (activeCourseNameEl) {
+        if (activeCourse) {
+          activeCourseNameEl.textContent = activeCourse.name;
+        } else {
+          activeCourseNameEl.textContent = '-';
+        }
+      }
+
+      // Show/hide context panel
+      const courseContextPanel = $('courseContextPanel');
+      if (courseContextPanel) {
+        courseContextPanel.classList.toggle('hidden', !activeCourse);
+      }
+
+      // Render context panel with active course buttons
+      renderCourseContextPanel();
+
+      // Load AI context for the active course
+      if (activeCourse) {
+        loadCourseAIContext(activeCourse);
+      }
+    };
+
+    // deleteCourse: Remove a course
+    const deleteCourse = (id) => {
+      studyCourses = studyCourses.filter((c) => c.id !== id);
+
+      // If deleting active course, clear active course
+      if (activeCourse && activeCourse.id === id) {
+        activeCourse = null;
+        saveStudyState();
+        selectCourse(null);
+      } else {
+        saveStudyState();
+        renderCourseGrid();
+        renderStudyCourses();
+      }
+    };
+
+    // renderCourseGrid: Render course cards grid
+    const renderCourseGrid = () => {
+      const courseGrid = $('courseGrid');
+      if (!courseGrid) return;
+
+      if (!studyCourses.length) {
+        courseGrid.innerHTML = '<p class="text-xs text-slate-500 py-4">Belum ada mata kuliah. Tambahkan matkul pertamamu di atas.</p>';
+        return;
+      }
+
+      courseGrid.innerHTML = studyCourses.map((course) => {
+        const isActive = course.id === activeCourse?.id;
+        return `<div class="rounded-lg bg-slate-900/50 border ${isActive ? 'border-indigo-500/50' : 'border-slate-700/50'} p-3 transition-colors hover:bg-slate-900/80 cursor-pointer" data-course-id="${course.id}" data-course-select>
+          <div class="flex items-start gap-2">
+            <div class="w-2 h-2 rounded-full" style="background: ${course.color}"></div>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-medium text-white truncate">${course.name}</p>
+              <p class="text-[10px] text-slate-400">${course.code || ''}</p>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+
+      // Tambah event listener klik pada kartu matkul
+      const courseElements = courseGrid.querySelectorAll('[data-course-id][data-course-select]');
+      courseElements.forEach((el) => {
+        el.addEventListener('click', () => {
+          const courseId = el.dataset.courseId;
+          selectCourse(courseId);
+        });
+      });
+    };
+
+    // renderCourseContextPanel: Render the 4 sub-mode buttons
+    const renderCourseContextPanel = () => {
+      const courseContextPanel = $('courseContextPanel');
+      if (!courseContextPanel) return;
+
+      if (!activeCourse) {
+        courseContextPanel.classList.add('hidden');
+        return;
+      }
+
+      courseContextPanel.classList.remove('hidden');
+      courseContextPanel.innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <span class="text-sm font-medium text-[var(--sc-text)]">Konteks AI</span>
+          <span id="activeCourseName" class="text-[11px] text-slate-400">${activeCourse.name}</span>
+        </div>
+        <p class="text-xs text-slate-400 mb-3" style="min-height: 32px;">Memilih matkul untuk mengunci AI ke konteks mata kuliah ini.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button class="sc-btn sc-btn-sc-xs bg-[var(--sc-sky-soft)] text-[var(--sc-sky-text)] border border-[var(--sc-sky-border)] rounded-lg px-3 py-1 text-xs transition">Tanya Konsep</button>
+          <button class="sc-btn sc-btn-sc-xs bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 rounded-lg px-3 py-1 text-xs transition">Brainstorming</button>
+          <button class="sc-btn sc-btn-sc-xs bg-amber-600/20 text-amber-300 border border-amber-500/30 rounded-lg px-3 py-1 text-xs transition">Latihan Kuis</button>
+          <button class="sc-btn sc-btn-sc-xs bg-rose-600/20 text-rose-300 border border-rose-500/30 rounded-lg px-3 py-1 text-xs transition">Cheat Sheet</button>
+        </div>
+        <!-- Attachment input and list -->
+        <div class="mt-3 pt-3 border-t border-[var(--sc-border)]">
+          <input type="file" id="courseFileInput" accept=".txt,.md" class="sc-input flex-1 w-full mb-2 rounded-md border border-[var(--sc-border)] bg-[var(--sc-input)] text-[var(--sc-text)] px-3 py-1 focus:outline-none focus:border-[var(--sc-accent)] transition" />
+          <div id="courseAttachmentList" class="text-xs text-slate-400 small-max-h-48 overflow-y-auto">
+            <!-- Rendered by renderCourseAttachments() -->
+          </div>
+        </div>
+        <!-- Course To-Do list -->
+        <div id="courseTodoList" class="mt-3 pt-3 border-t border-[var(--sc-border)] small-max-h-48 overflow-y-auto hidden">
+          <p class="text-xs text-slate-500 mb-2">Tugas matkul:</p>
+          <div id="courseTodoItems"></div>
+        </div>
+        <div id="courseTodoAddBtn" class="mt-2 text-[10px] text-indigo-600 hover:text-indigo-500 underline cursor-pointer">+ Tugas Matkul</div>
+
+        <!-- Course Milestone panel -->
+        <div id="courseMilestonePanel" class="mt-3 pt-3 border-t border-[var(--sc-border)] small-max-h-48 overflow-y-auto">
+          <p class="text-xs text-slate-500 mb-2">Milestone & Target</p>
+          <div class="mb-2">
+            <span class="text-[10px] text-slate-400 font-medium">Selesai</span>
+            <input type="range" id="courseMilestoneBar" min="0" max="100" class="w-full accent-indigo-600 rounded-md mt-1" disabled />
+            <span id="courseMilestoneLabel" class="text-[10px] text-slate-400">0/0 selesai · 0%</span>
+          </div>
+          <div id="courseMilestoneForm" class="mt-2 flex gap-2">
+            <input id="newMilestoneInput" type="text" placeholder="Contoh: Bab 1, Latihan UTS, Tubes..." class="sc-input flex-1 rounded-md border border-slate-700 px-2 py-1 text-sm focus:outline-none focus:border-indigo-500" />
+            <button id="addMilestoneBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-3 py-1 rounded-md transition">+ Tambah</button>
+          </div>
+          <div id="courseMilestoneList" class="mt-2 text-xs text-slate-400 small-max-h-64 overflow-y-auto">
+            <!-- Rendered by renderCourseMilestones() -->
+          </div>
+        </div>
+      `;
+      // Pasang event listener klik untuk 4 tombol sub-mode setelah innerHTML di-set
+      const modeButtons = courseContextPanel.querySelectorAll('button');
+      modeButtons.forEach((btn, index) => {
+        btn.onclick = (e) => {
+          e.preventDefault();
+          const modes = ['concept', 'brainstorm', 'quiz', 'cheat'];
+          const mode = modes[index];
+          if (mode && window.currentCourseAIContext) {
+            const event = new CustomEvent('ai:mode-select', {
+              detail: { mode, courseContext: window.currentCourseAIContext }
+            });
+            window.dispatchEvent(event);
+          }
+        };
+      });
+      // Event listener for file input
+      const courseFileInput = $('courseFileInput');
+      if (courseFileInput) {
+        courseFileInput.onchange = (e) => {
+          handleCourseFileUpload(e);
+        };
+      }
+      // Panggil renderCourseAttachments di akhir fungsi agar tampil langsung
+      renderCourseAttachments();
+      renderCourseTodos();
+    };
+
+    // Tombol + Tugas Matkul di course context panel
+    const addTodoBtn = $('courseTodoAddBtn');
+    if (addTodoBtn) {
+      addTodoBtn.onclick = () => {
+        switchView('todo');
+        const tagInput = $('todoTagInput');
+        if (tagInput) {
+          tagInput.value = activeCourse.code || activeCourse.name || '';
+          tagInput.focus();
+        }
+      };
+    }
+
+    // ================== COURSE TODO LIST ==================
+    // Render course-related To-Do items based on tag matching
+    const renderCourseTodos = () => {
+      if (!activeCourse) {
+        const courseTodoList = $('courseTodoList');
+        if (courseTodoList) courseTodoList.classList.add('hidden');
+        return;
+      }
+
+      // Filter todos whose tag matches active course name or code (case-insensitive)
+      // Pastikan tag tidak kosong dan courseCode/courseName ada sebelum cocok
+      const matchingTodos = todos.filter((t) => {
+        const tagLower = (t.tag || '').trim().toLowerCase();
+        if (!tagLower) return false; // Ab jika tag kosong
+
+        // Cek apakah courseName atau courseCode tidak kosong sebelum cocok
+        const courseNameLower = (activeCourse.name || '').trim().toLowerCase();
+        const courseCodeLower = (activeCourse.code || '').trim().toLowerCase();
+
+        // Cocok jika tag mengandung nama atau kode matkul (hindari includes('') yang selalu true)
+        return (courseNameLower && tagLower.includes(courseNameLower)) || (courseCodeLower && tagLower.includes(courseCodeLower));
+      });
+
+      const courseTodoList = $('courseTodoList');
+      const courseTodoItems = $('courseTodoItems');
+
+      if (!courseTodoList || !courseTodoItems) return;
+
+      if (matchingTodos.length > 0) {
+        courseTodoList.classList.remove('hidden');
+        courseTodoItems.innerHTML = matchingTodos.map((t) => {
+          const isDone = t.done ? 'opacity-65' : '';
+          return `<div class="flex items-center justify-between px-2 py-1 rounded border border-slate-700/50 bg-slate-950/80 ${isDone} mb-1">
+            <span class="text-[10px] font-medium text-slate-300">${escapeHtml(t.title)}</span>
+            <span class="text-[10px] text-slate-400">${t.tag || ''}</span>
+          </div>`;
+        }).join('');
+      } else {
+        courseTodoList.classList.add('hidden');
+        courseTodoItems.innerHTML = '<p class="text-xs text-slate-500">Belum ada tugas dengan tag ini. Tambah tugas baru dari To-Do list.</p>';
+      }
+    };
+
+    // ================== COURSE MILESTONE FUNCTIONS ==================
+    const addCourseMilestone = () => {
+      const input = $('newMilestoneInput');
+      const title = (input && input.value.trim()) || '';
+      if (!title) return;
+
+      // Initialize milestones array if not exists
+      if (!activeCourse.milestones) activeCourse.milestones = [];
+
+      const newMilestone = {
+        id: `ms_${Date.now()}`,
+        title,
+        done: false
+      };
+
+      activeCourse.milestones.push(newMilestone);
+      // Save to localStorage - will sync to Supabase via CLOUD_CONTENT_CORE_KEYS
+      const courses = JSON.parse(localStorage.getItem('studyhub_courses') || '[]');
+      const courseIdx = courses.findIndex((c) => c.id === activeCourse.id);
+      if (courseIdx >= 0) courses[courseIdx].milestones = activeCourse.milestones;
+      localStorage.setItem('studyhub_courses', JSON.stringify(courses));
+
+      // Reset input and re-render
+      if (input) input.value = '';
+      renderCourseMilestones();
+    };
+
+    const toggleCourseMilestone = (id) => {
+      if (!activeCourse.milestones) return;
+
+      const milestone = activeCourse.milestones.find((m) => m.id === id);
+      if (milestone) {
+        milestone.done = !milestone.done;
+        // Save to localStorage
+        const courses = JSON.parse(localStorage.getItem('studyhub_courses') || '[]');
+        const courseIdx = courses.findIndex((c) => c.id === activeCourse.id);
+        if (courseIdx >= 0) courses[courseIdx].milestones = activeCourse.milestones;
+        localStorage.setItem('studyhub_courses', JSON.stringify(courses));
+        renderCourseMilestones();
+      }
+    };
+
+    const deleteCourseMilestone = (id) => {
+      if (!activeCourse.milestones) return;
+
+      activeCourse.milestones = activeCourse.milestones.filter((m) => m.id !== id);
+      // Save to localStorage
+      const courses = JSON.parse(localStorage.getItem('studyhub_courses') || '[]');
+      const courseIdx = courses.findIndex((c) => c.id === activeCourse.id);
+      if (courseIdx >= 0) courses[courseIdx].milestones = activeCourse.milestones;
+      localStorage.setItem('studyhub_courses', JSON.stringify(courses));
+      renderCourseMilestones();
+    };
+
+    const renderCourseMilestones = () => {
+      if (!activeCourse?.milestones) {
+        const bar = $('courseMilestoneBar');
+        const label = $('courseMilestoneLabel');
+        const list = $('courseMilestoneList');
+        if (bar) bar.value = 0;
+        if (label) label.textContent = '0/0 selesai · 0%';
+        if (list) list.innerHTML = '<p class="text-xs text-slate-500">Belum ada milestone.</p>';
+        return;
+      }
+
+      const milestones = activeCourse.milestones;
+      const total = milestones.length;
+      const done = milestones.filter((m) => m.done).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      // Update progress bar and label
+      const bar = $('courseMilestoneBar');
+      const label = $('courseMilestoneLabel');
+      if (bar) bar.value = pct;
+      if (label) label.textContent = `${done}/${total} selesai · ${pct}%`;
+
+      // Render list
+      const list = $('courseMilestoneList');
+      if (!list) return;
+
+      if (total === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-500">Belum ada milestone.</p>';
+        return;
+      }
+
+      list.innerHTML = milestones.map((m, idx) => {
+        const isDone = m.done ? 'opacity-60' : '';
+        return `<div class="flex items-center justify-between px-2 py-1 rounded border border-slate-700/50 bg-slate-950/80 ${isDone} mb-1">
+          <input type="checkbox" ${m.done ? 'checked' : ''} data-ms-id="${m.id}" class="w-3 h-3 accent-indigo-500 cursor-pointer flex-shrink-0"/>
+          <span class="text-[10px] font-medium text-slate-300 ${m.done ? 'line-through text-slate-500' : 'text-slate-300'}">${escapeHtml(m.title)}</span>
+          <button type="button" class="text-[10px] text-red-500 hover:text-red-400 ml-2 delete-ms" data-ms-id="${m.id}" title="Hapus">×</button>
+        </div>`;
+      }).join('');
+
+      // Attach event listeners for new elements
+      attachCourseMilestoneEvents();
+    };
+
+    const attachCourseMilestoneEvents = () => {
+      // Toggle checkbox
+      const milestoneCheckboxes = document.querySelectorAll('#courseMilestoneList input[type="checkbox"][data-ms-id]');
+      milestoneCheckboxes.forEach((cb) => {
+        cb.onchange = () => {
+          const id = cb.dataset.msId;
+          if (id) toggleCourseMilestone(id);
+        };
+      });
+
+      // Delete button
+      const deleteButtons = document.querySelectorAll('.delete-ms');
+      deleteButtons.forEach((db) => {
+        db.onclick = (e) => {
+          e.stopPropagation();
+          const id = db.dataset.msId;
+          if (id) deleteCourseMilestone(id);
+        };
+      });
+    };
+
+    // loadCourseAIContext: Set window.currentCourseAIContext with dynamic prompt
+    const loadCourseAIContext = (course) => {
+      const systemPrompt = `Kamu adalah asisten AI untuk mata kuliah "${course.name}"${course.code ? ` (${course.code})` : ''}. ` +
+        'Gunakan konteks materi ini untuk menjawab pertanyaan siswa. ' +
+        'Jawablah dengan bahasa Indonesia yang natural dan membantu. ' +
+        'Jika pertanyaan tidak berkaitan dengan mata kuliah ini, jelaskan bahwa kamu hanya bisa membantu terkait materi mata kuliah ini.`;
+
+      window.currentCourseAIContext = {
+        courseId: course.id,
+        courseName: course.name,
+        courseCode: course.code,
+        systemPrompt: systemPrompt,
+        timestamp: new Date().toISOString()
+      };
+    };
+
+    // Render milestone & target panel
+    renderCourseMilestones();
+    const addMsBtn = $('addMilestoneBtn');
+    const newMsInput = $('newMilestoneInput');
+    if (addMsBtn) addMsBtn.onclick = () => addCourseMilestone();
+    if (newMsInput) {
+      newMsInput.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addCourseMilestone();
+        }
+      };
+    }
+
+    // ================== COURSE ATTACHMENTS ==================
+    // Load attachments state from localStorage
+    const ATTACHMENT_STORAGE_KEY = 'studyhub_course_attachments';
+    let courseAttachments = JSON.parse(localStorage.getItem(ATTACHMENT_STORAGE_KEY) || '[]');
+
+    // Save attachments state to localStorage
+    const saveCourseAttachments = () => {
+      localStorage.setItem(ATTACHMENT_STORAGE_KEY, JSON.stringify(courseAttachments));
+    };
+
+    // Handle file upload from #courseFileInput
+    const handleCourseFileUpload = (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      // Validate file type
+      const validTypes = ['.txt', '.md'];
+      const fileExt = '.' + file.name.split('.').pop().toLowerCase();
+      if (!validTypes.includes(fileExt)) {
+        alert('Hanya file .txt dan .md yang diizinkan');
+        return;
+      }
+
+      // Validate file size (max 100 KB per file)
+      const maxSize = 100 * 1024; // 100 KB
+      if (file.size > maxSize) {
+        alert('Ukuran file maksimal 100 KB');
+        return;
+      }
+
+      // Read file content as text
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const content = e.target.result || '';
+        const attachment = {
+          id: `attach_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          courseId: activeCourse.id,
+          name: file.name,
+          content: content.trim(),
+          active: false
+        };
+
+        // Check if attachment already exists for this course+name
+        const exists = courseAttachments.some(
+          (a) => a.courseId === activeCourse.id && a.name === file.name
+        );
+        if (exists) {
+          alert('File dengan nama ini sudah ada untuk matkul ini');
+          return;
+        }
+
+        // Batasi total gabungan teks seluruh lampiran maksimal 500 KB
+        const totalChars = courseAttachments.reduce(
+          (sum, a) => sum + (a.content ? a.content.length : 0), 0
+        ) + (content.trim()).length;
+        const maxTotalChars = 500 * 1024; // 500 KB
+        if (totalChars > maxTotalChars) {
+          alert('Total ukuran lampiran melebihi batas 500 KB. Hapus lampiran lama sebelum menambah yang baru.');
+          return;
+        }
+
+        courseAttachments.push(attachment);
+        saveCourseAttachments();
+        renderCourseAttachments();
+        event.target.value = ''; // Reset file input
+      };
+      reader.readAsText(file);
+    };
+
+    // Render attachment list in #courseAttachmentList
+    const renderCourseAttachments = () => {
+      const attachmentList = $('courseAttachmentList');
+      if (!attachmentList) return;
+
+      const activeCourseAttachments = courseAttachments.filter(
+        (a) => a.courseId === activeCourse.id
+      );
+
+      if (!activeCourseAttachments.length) {
+        attachmentList.innerHTML = '<p class="text-xs text-slate-400">Belum ada lampiran file. Unggah file .txt atau .md di atas.</p>';
+        return;
+      }
+
+      attachmentList.innerHTML = activeCourseAttachments.map((att, idx) => {
+        const isActive = att.active;
+        return `
+          <div class="flex items-center gap-2 px-2 py-1 rounded border border-[var(--sc-border)] bg-[var(--sc-surface)] ${isActive ? 'bg-[var(--sc-surface-soft)]' : ''} mb-1">
+            <input type="checkbox" id="att-${att.id}" ${isActive ? 'checked' : ''}
+                   class="w-4 h-4 rounded accent-[var(--sc-accent)] cursor-pointer flex-shrink-0 att-checkbox"
+                   data-att-id="${att.id}" />
+            <span class="flex-1 truncate" title="${att.name}">${att.name}</span>
+            <button type="button" class="text-[10px] text-slate-400 hover:text-slate-600 ml-2 delete-att" data-att-id="${att.id}" title="Hapus">×</button>
+          </div>
+        `;
+      }).join('');
+
+      // Attach event listeners for checkboxes and delete buttons
+      attachCourseAttachmentEvents();
+    };
+
+    // Get text from checked attachments for AI context
+    const getActiveCourseAttachmentsText = () => {
+      const checkedAttachments = courseAttachments.filter(
+        (a) => a.courseId === activeCourse.id && a.active
+      );
+      if (!checkedAttachments.length) return '';
+
+      // Combine content from all checked attachments
+      const combinedText = checkedAttachments
+        .map((att) => att.content)
+        .filter((c) => c.length > 0)
+        .join('\n\n---\n\n');
+
+      return combinedText ? `\n\n[Lampiran file:\n${combinedText}\n]` : '';
+    };
+
+    // Attach event listeners for checkboxes and delete buttons
+    const attachCourseAttachmentEvents = () => {
+      // Checkbox toggle
+      const checkboxes = document.querySelectorAll('.att-checkbox');
+      checkboxes.forEach((cb) => {
+        cb.onchange = () => {
+          const attId = cb.dataset.attId;
+          const att = courseAttachments.find((a) => a.id === attId);
+          if (att) {
+            att.active = cb.checked;
+            saveCourseAttachments();
+            // Update AI context when attachment status changes
+            if (activeCourse && window.currentCourseAIContext) {
+              window.currentCourseAIContext.attachmentsText = getActiveCourseAttachmentsText();
+            }
+            renderCourseAttachments(); // re-render to update active state
+          }
+        };
+      });
+
+      // Delete button
+      const deleteButtons = document.querySelectorAll('.delete-att');
+      deleteButtons.forEach((db) => {
+        db.onclick = (e) => {
+          e.stopPropagation();
+          const attId = db.dataset.attId;
+          courseAttachments = courseAttachments.filter((a) => a.id !== attId);
+          saveCourseAttachments();
+          // Update AI context attachments text setelah file dihapus
+          if (activeCourse && window.currentCourseAIContext) {
+            window.currentCourseAIContext.attachmentsText = getActiveCourseAttachmentsText();
+          }
+          renderCourseAttachments();
+        };
+      });
+    };
+
+    // Event listeners
+    document.addEventListener('DOMContentLoaded', () => {
+      // Load state and select active course
+      if (studyCourses.length > 0) {
+        // If there's a saved active course, try to select it
+        const savedActive = studyCourses.find((c) => c.id === activeCourse?.id);
+        if (savedActive) {
+          selectCourse(savedActive.id);
+        } else {
+          // Select first course
+          selectCourse(studyCourses[0].id);
+        }
+      }
+
+      // #saveCourseBtn event
+      const saveCourseBtn = $('saveCourseBtn');
+      if (saveCourseBtn) {
+        saveCourseBtn.onclick = (e) => {
+          e.preventDefault();
+          addCourse();
+        };
+      }
+
+      // #cancelAddCourseBtn / #closeAddCourseBtn event
+      const cancelAddCourseBtn = $('cancelAddCourseBtn');
+      const closeAddCourseBtn = $('closeAddCourseBtn');
+      if (cancelAddCourseBtn) {
+        cancelAddCourseBtn.onclick = (e) => {
+          e.preventDefault();
+          // Just hide/reset the form - inputs already cleared in addCourse
+          const formContainer = $('addCourseForm');
+          if (formContainer) formContainer.classList.add('hidden');
+        };
+      }
+      if (closeAddCourseBtn) {
+        closeAddCourseBtn.onclick = (e) => {
+          e.preventDefault();
+          if (cancelAddCourseBtn) cancelAddCourseBtn.onclick(e);
+        };
+      }
+
+      // 4 sub-mode buttons in #courseContextPanel
+      const contextPanel = $('courseContextPanel');
+      if (contextPanel) {
+        const modeButtons = contextPanel.querySelectorAll('button');
+        modeButtons.forEach((btn, index) => {
+          btn.onclick = (e) => {
+            e.preventDefault();
+            const modes = ['concept', 'brainstorm', 'quiz', 'cheat'];
+            const mode = modes[index];
+            if (mode && window.currentCourseAIContext) {
+              // Trigger AI chat with current course context
+              const event = new CustomEvent('ai:mode-select', {
+                detail: { mode, courseContext: window.currentCourseAIContext }
+              });
+              window.dispatchEvent(event);
+            }
+          };
+        });
+      }
+    }
+
+    // Listen for AI mode selection from course context panel
+    window.addEventListener('ai:mode-select', (e) => {
+      const { mode, courseContext } = e.detail;
+      if (!courseContext) return;
+
+      // Pindah ke tampilan Chat AI menggunakan fungsi switchView
+      switchView('chat');
+
+      // Isi kolom input chat dengan template prompt sesuai mode
+      const chatInput = document.getElementById('chatInput');
+      const courseName = courseContext.courseName || 'mata kuliah';
+      let templatePrompt = '';
+
+      const modes = {
+        concept: `Kami sedang belajar mata kuliah ${courseName}. Tolong jawab pertanyaan saya tentang konsep-konsep fundamental mata kuliah ini dengan jelas dan mendalam.`,
+        brainstorm: `Kami sedang belajar mata kuliah ${courseName}. Tolong berikan ide-ide brainstorming untuk proyek atau tugas besar/tubes akhir semester yang berkaitan dengan mata kuliah ini.`,
+        quiz: `Kami sedang belajar mata kuliah ${courseName}. Tolong buat 3-5 soal kuis pilihan ganda atau esai dari materi yang sudah kita pelajari, lengkap dengan kunci jawaban dan penjelasan singkat.`,
+        cheat: `Kami sedang belajar mata kuliah ${courseName}. Tolong buat rangkuman/cheat sheet yang mencakup poin-poin penting, rumus, dan konsep kunci dari mata kuliah ini dalam format yang mudah diingat.`
+      };
+
+      templatePrompt = modes[mode] || '';
+
+      if (chatInput && templatePrompt) {
+        // Focus chat input danisi template
+        chatInput.value = templatePrompt;
+        chatInput.focus();
+        chatInput.dispatchEvent(new Event('input'));
+      }
+    });
   })();
   </script>
   <script>
@@ -9063,7 +9780,10 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     'studyhub_snippets',
     'studyhub_activity_log',
     'studyhub_chat',
-    'studyhub_notif_settings'
+    'studyhub_notif_settings',
+    'studyhub_courses',
+    'studyhub_active_course',
+    'studyhub_course_attachments'
   ];
   const CLOUD_DEVICE_CORE_KEYS = [
     'studyhub_pomodoro',

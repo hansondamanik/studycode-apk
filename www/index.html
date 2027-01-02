@@ -1992,29 +1992,29 @@
             <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-xl transition flex-shrink-0">+ Matkul</button>
           </form>
 
-          <!-- Form Tambah Matkul Baru -->
-          <div id="addCourseForm" class="bg-[var(--sc-surface)] border border-[var(--sc-border)] rounded-2xl p-4 mb-4">
-            <div class="flex items-center justify-between gap-2 mb-3">
-              <h4 class="text-sm font-semibold text-[var(--sc-text)]">Tambah Matkul</h4>
-              <button id="closeAddCourseBtn" class="text-[10px] text-slate-400 hover:text-[var(--sc-text)]">✕</button>
-            </div>
-            <div class="grid grid-cols-2 gap-2 mb-3">
-              <input id="newCourseName" type="text" placeholder="Nama Matkul" class="sc-input flex-1 min-w-0" />
-              <input id="newCourseCode" type="text" placeholder="Kode/SKS" class="sc-input" />
-              <select id="newCourseColor" class="sc-input w-28">
-                <option value="#1257e3">Cobalt</option>
-                <option value="#176b39">Emerald</option>
-                <option value="#d4bd91">Amber</option>
-                <option value="#1552c8">Sky</option>
-                <option value="#c5221f">Rose</option>
-              </select>
-            </div>
-            <input id="newCourseTarget" type="text" placeholder="Target Minggu Ini (opsional)" class="sc-input flex-1" />
-            <div class="flex justify-end gap-2">
-              <button id="saveCourseBtn" class="bg-[var(--sc-accent)] text-white px-4 py-2 rounded-lg text-sm transition">Simpan</button>
-              <button id="cancelAddCourseBtn" class="bg-[var(--sc-surface)] text-slate-300 px-4 py-2 rounded-lg text-sm transition">Batal</button>
-            </div>
-          </div>
+          <!-- Form Tambah Matkul Baru (dinyembunyikan, digunakan hanya sebagai referensi struktur) -->
+<div id="addCourseForm" class="hidden bg-[var(--sc-surface)] border border-[var(--sc-border)] rounded-2xl p-4 mb-4">
+  <div class="flex items-center justify-between gap-2 mb-3">
+    <h4 class="text-sm font-semibold text-[var(--sc-text)]">Tambah Matkul</h4>
+    <button id="closeAddCourseBtn" class="text-[10px] text-slate-400 hover:text-[var(--sc-text)]">✕</button>
+  </div>
+  <div class="grid grid-cols-2 gap-2 mb-3">
+    <input id="newCourseName" type="text" placeholder="Nama Matkul" class="sc-input flex-1 min-w-0" />
+    <input id="newCourseCode" type="text" placeholder="Kode/SKS" class="sc-input" />
+    <select id="newCourseColor" class="sc-input w-28">
+      <option value="#1257e3">Cobalt</option>
+      <option value="#176b39">Emerald</option>
+      <option value="#d4bd91">Amber</option>
+      <option value="#1552c8">Sky</option>
+      <option value="#c5221f">Rose</option>
+    </select>
+  </div>
+  <input id="newCourseTarget" type="text" placeholder="Target Minggu Ini (opsional)" class="sc-input flex-1" />
+  <div class="flex justify-end gap-2">
+    <button id="saveCourseBtn" class="bg-[var(--sc-accent)] text-white px-4 py-2 rounded-lg text-sm transition">Simpan</button>
+    <button id="cancelAddCourseBtn" class="bg-[var(--sc-surface)] text-slate-300 px-4 py-2 rounded-lg text-sm transition">Batal</button>
+  </div>
+</div>
 
           <!-- Grid Kartu Mata Kuliah -->
           <div id="courseGrid" class="grid grid-cols-2 gap-2 mb-4"></div>
@@ -8982,20 +8982,33 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     }
 
     $('studyCourseForm')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const name = $('studyCourseNameInput').value.trim();
-      const code = $('studyCourseCodeInput').value.trim();
-      if (!name) return;
-      const newCourse = { id: uidLocal(), name, code, chapters: [] };
-      data.studyCourses.push(newCourse);
-      activeStudyCourseId = newCourse.id;
-      $('studyCourseNameInput').value = '';
-      $('studyCourseCodeInput').value = '';
-      save();
-      renderStudyCourses();
-      runGlobalSearch();
-      notify(`Mata kuliah "${name}" ditambahkan!`, 'success');
-    });
+  e.preventDefault();
+  const nameInput = $('studyCourseNameInput');
+  const codeInput = $('studyCourseCodeInput');
+  const name = nameInput?.value.trim() || '';
+  const code = codeInput?.value.trim() || '';
+  if (!name) return;
+
+  const newCourse = { id: uidLocal(), name, code, chapters: [], milestones: [] };
+  if (!Array.isArray(data.studyCourses)) data.studyCourses = [];
+  data.studyCourses.push(newCourse);
+  activeStudyCourseId = newCourse.id;
+
+  // Sinkronkan juga ke array localStorage studyhub_courses untuk fitur Ruang Mata Kuliah
+  const savedCourses = JSON.parse(localStorage.getItem('studyhub_courses') || '[]');
+  savedCourses.push(newCourse);
+  localStorage.setItem('studyhub_courses', JSON.stringify(savedCourses));
+  localStorage.setItem('studyhub_active_course', newCourse.id);
+
+  if (nameInput) nameInput.value = '';
+  if (codeInput) codeInput.value = '';
+  save();
+  renderStudyCourses();
+  if (typeof renderCourseGrid === 'function') renderCourseGrid();
+  if (typeof selectCourse === 'function') selectCourse(newCourse.id);
+  runGlobalSearch();
+  notify(`Mata kuliah "${name}" ditambahkan!`, 'success');
+});
 
     $('studyChapterForm')?.addEventListener('submit', (e) => {
       e.preventDefault();

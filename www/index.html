@@ -9251,10 +9251,14 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       const courseContextPanel = $('courseContextPanel');
       if (!courseContextPanel) return;
 
-      if (!activeCourse) {
+      const currentCourse = (typeof activeCourse !== 'undefined' && activeCourse)
+        ? activeCourse
+        : (typeof studyCourses !== 'undefined' && studyCourses.length > 0 ? studyCourses[0] : null);
+      if (!currentCourse) {
         courseContextPanel.classList.add('hidden');
         return;
       }
+      if (typeof activeCourse !== 'undefined' && !activeCourse) activeCourse = currentCourse;
 
       courseContextPanel.classList.remove('hidden');
       courseContextPanel.innerHTML = `

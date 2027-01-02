@@ -3178,7 +3178,19 @@
         <label for="settingsApiKeyInput" class="block text-xs font-medium text-slate-300">Gemini API Key</label>
         <input id="settingsApiKeyInput" type="password" placeholder="Tempel API Key dari Google AI Studio..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
         <p class="text-[11px] text-slate-400 leading-relaxed">
-          Disimpan hanya di <code>localStorage</code> browser kamu. Model aktif: <code>gemini-3.5-flash-lite</code> (dengan dukungan Function Calling).
+          Disimpan hanya di <code>localStorage</code> browser kamu. Model aktif: <code id="settingsActiveModelText">gemini-3.8-flash</code> (dengan dukungan Function Calling).
+        </p>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="settingsModelSelect" class="block text-xs font-medium text-slate-300">Model AI Utama</label>
+        <select id="settingsModelSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-indigo-500">
+          <option value="gemini-3.8-flash">Gemini 3.8 Flash — Default (cepat, pintar, hemat kuota)</option>
+          <option value="gemini-4-hydrogen">Gemini 4 Hydrogen — Coding &amp; brainstorming Tubes berat</option>
+          <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite — Paling ringan / hemat kuota</option>
+        </select>
+        <p class="text-[10px] text-slate-400 leading-relaxed">
+          Jika kuota model utama penuh sementara (<code>HTTP 429</code>), aplikasi otomatis beralih ke <code>gemini-3.5-flash-lite</code>.
         </p>
       </div>
 
@@ -3557,6 +3569,7 @@
         apiKey: 'studyhub_api_key',
         legacyApiKey: 'gemini_api_key',
         proxyUrl: 'studyhub_proxy_url',
+        modelName: 'studyhub_ai_model',
         theme: 'studyhub_theme',
         todos: 'studyhub_todos',
         notes: 'studyhub_notes',
@@ -3570,7 +3583,10 @@
         notifSnoozes: 'studyhub_notif_snoozes'
       };
 
-      const MODEL_NAME = 'gemini-3.5-flash-lite';
+      const DEFAULT_MODEL_NAME = 'gemini-3.8-flash';
+      const FALLBACK_MODEL_NAME = 'gemini-3.5-flash-lite';
+      const ALLOWED_MODEL_NAMES = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+      const normalizeModelName = (m) => (ALLOWED_MODEL_NAMES.includes(String(m || '').trim()) ? String(m).trim() : DEFAULT_MODEL_NAME);
       const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
       const MAX_BINARY_FILE_BYTES = 14 * 1024 * 1024;
@@ -4046,6 +4062,7 @@ function setMarkdownInto(el, markdownText) {
 
       let apiKey = localStorage.getItem(STORAGE_KEYS.apiKey) || localStorage.getItem(STORAGE_KEYS.legacyApiKey) || '';
       let proxyUrl = localStorage.getItem(STORAGE_KEYS.proxyUrl) || '';
+      let activeModelName = normalizeModelName(localStorage.getItem(STORAGE_KEYS.modelName));
       let todos = safeGet(STORAGE_KEYS.todos, []);
       let notes = safeGet(STORAGE_KEYS.notes, []);
       let flashcards = safeGet(STORAGE_KEYS.flashcards, []);
@@ -4514,8 +4531,9 @@ function setMarkdownInto(el, markdownText) {
       }
 
       // ================== GEMINI API CORE ==================
-      async function postGeminiRaw(payload) {
+      async function postGeminiRaw(payload, modelOverride = '') {
         const cleanProxy = proxyUrl.trim();
+        const selectedModel = normalizeModelName(modelOverride || activeModelName);
         let apiUrl = '';
         if (cleanProxy) {
           apiUrl = cleanProxy;
@@ -4525,7 +4543,7 @@ function setMarkdownInto(el, markdownText) {
             openSettings();
             throw new Error('Masukkan Gemini API Key (atau Backend Proxy URL) terlebih dahulu di Pengaturan.');
           }
-          apiUrl = API_BASE + MODEL_NAME + ':generateContent?key=' + encodeURIComponent(key);
+          apiUrl = API_BASE + selectedModel + ':generateContent?key=' + encodeURIComponent(key);
         }
 
         const response = await fetch(apiUrl, {
@@ -4540,6 +4558,10 @@ function setMarkdownInto(el, markdownText) {
           throw new Error(`HTTP ${response.status} (${response.statusText}): ${rawText || 'Respons kosong'}`);
         }
         if (!response.ok) {
+          if (response.status === 429 && !cleanProxy && !modelOverride && selectedModel !== FALLBACK_MODEL_NAME) {
+            showToast(`Kuota ${selectedModel} penuh (HTTP 429) — otomatis beralih ke ${FALLBACK_MODEL_NAME}.`, 'info');
+            return await postGeminiRaw(payload, FALLBACK_MODEL_NAME);
+          }
           if (response.status === 413) throw new Error('Ukuran lampiran terlalu besar untuk satu request.');
           if (response.status === 429) throw new Error('Kuota API sedang penuh sementara (HTTP 429). Tunggu sebentar.');
           throw new Error(data.error?.message || `HTTP ${response.status}: Gagal menghubungi Gemini API.`);
@@ -5369,6 +5391,8 @@ function setMarkdownInto(el, markdownText) {
       const settingsModal = document.getElementById('settingsModal');
       const settingsApiKeyInput = document.getElementById('settingsApiKeyInput');
       const settingsProxyUrlInput = document.getElementById('settingsProxyUrlInput');
+      const settingsModelSelect = document.getElementById('settingsModelSelect');
+      const settingsActiveModelText = document.getElementById('settingsActiveModelText');
       const notifWarnH1El = document.getElementById('notifWarnH1');
       const notifWarnTodayEl = document.getElementById('notifWarnToday');
       const notifSoundEnabledEl = document.getElementById('notifSoundEnabled');
@@ -5378,6 +5402,7 @@ function setMarkdownInto(el, markdownText) {
       function updateApiStatusBadge() {
         const dot = document.getElementById('apiStatusDot');
         const txt = document.getElementById('apiStatusText');
+        if (settingsActiveModelText) settingsActiveModelText.textContent = activeModelName;
         if (proxyUrl.trim()) { dot.className = 'w-2 h-2 rounded-full bg-sky-400'; txt.textContent = 'Proxy Aktif'; }
         else if (apiKey.trim()) { dot.className = 'w-2 h-2 rounded-full bg-emerald-400'; txt.textContent = 'API Aktif'; }
         else { dot.className = 'w-2 h-2 rounded-full bg-rose-400'; txt.textContent = 'Atur API Key'; }
@@ -5385,6 +5410,8 @@ function setMarkdownInto(el, markdownText) {
 
       function openSettings() {
         settingsApiKeyInput.value = apiKey; settingsProxyUrlInput.value = proxyUrl;
+        if (settingsModelSelect) settingsModelSelect.value = activeModelName;
+        if (settingsActiveModelText) settingsActiveModelText.textContent = activeModelName;
         notifWarnH1El.checked = !!notifSettings.warnH1; notifWarnTodayEl.checked = !!notifSettings.warnToday;
         notifSoundEnabledEl.checked = !!notifSettings.soundEnabled; notifBrowserEnabledEl.checked = !!notifSettings.browserEnabled;
         notifLeadMinutesEl.value = String(notifSettings.leadMinutes ?? 15);
@@ -5410,10 +5437,12 @@ function setMarkdownInto(el, markdownText) {
 
       document.getElementById('saveSettingsBtn').addEventListener('click', () => {
         apiKey = settingsApiKeyInput.value.trim(); proxyUrl = settingsProxyUrlInput.value.trim();
+        if (settingsModelSelect) activeModelName = normalizeModelName(settingsModelSelect.value);
         localStorage.setItem(STORAGE_KEYS.apiKey, apiKey); localStorage.setItem(STORAGE_KEYS.legacyApiKey, apiKey); localStorage.setItem(STORAGE_KEYS.proxyUrl, proxyUrl);
+        localStorage.setItem(STORAGE_KEYS.modelName, activeModelName);
         notifSettings = { warnH1: notifWarnH1El.checked, warnToday: notifWarnTodayEl.checked, soundEnabled: notifSoundEnabledEl.checked, browserEnabled: notifBrowserEnabledEl.checked, leadMinutes: Number(notifLeadMinutesEl.value) || 0 };
         saveNotifSettings(); updateApiStatusBadge(); updateBrowserNotifUi(); closeSettings(); checkTodoNotifications(); syncNativeNotifications();
-        showToast('Pengaturan & preferensi notifikasi tersimpan.', 'success');
+        showToast(`Pengaturan tersimpan. Model aktif: ${activeModelName}.`, 'success');
       });
 
       document.getElementById('exportDataBtn').addEventListener('click', async () => {
@@ -7568,6 +7597,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
             if (options.resetUi) this.resetAccountUiState();
             apiKey = localStorage.getItem(STORAGE_KEYS.apiKey) || localStorage.getItem(STORAGE_KEYS.legacyApiKey) || '';
             proxyUrl = localStorage.getItem(STORAGE_KEYS.proxyUrl) || '';
+            activeModelName = normalizeModelName(localStorage.getItem(STORAGE_KEYS.modelName));
             todos = safeGet(STORAGE_KEYS.todos, []);
             notes = safeGet(STORAGE_KEYS.notes, []);
             flashcards = safeGet(STORAGE_KEYS.flashcards, []);

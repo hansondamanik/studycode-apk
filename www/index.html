@@ -7319,6 +7319,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         extractDocxText,
         extractSheetText,
         extractPptxText,
+        loadPdfDocument,
         openNote(noteId) {
           if (!notes.some((n) => n.id === noteId)) return false;
           activeNoteId = noteId;
@@ -8337,7 +8338,8 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     let lastDocTitle = 'Dokumen Ekstraksi';
 
     async function extractPdfText(file) {
-      const pdf = await loadPdfDocument(file);
+      if (!bridge()?.loadPdfDocument) throw new Error('Pembaca PDF belum siap.');
+      const pdf = await bridge().loadPdfDocument(file);
       let text = '';
       for (let n = 1; n <= pdf.numPages; n++) {
         const pg = await pdf.getPage(n);
@@ -8894,6 +8896,316 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           return `<button type="button" data-habit-id="${esc(h.id)}" data-habit-day="${d.ymd}" title="${d.ymd}" class="sc-habit-day ${done ? 'is-done' : ''} ${d.isToday ? 'is-today' : ''}">${done ? '✓' : d.label[0]}</button>`;
         }).join('');
         return `<div class="sc-item space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-semibold truncate">${esc(h.title)}</p>
+              <p class="text-[10px] sc-muted mt-0.5">🔥 Streak: ${streak} hari</p>
+            </div>
+            <button type="button" data-del-habit="${esc(h.id)}" class="sc-btn-ghost sc-btn-sm" aria-label="Hapus habit">✕</button>
+          </div>
+          <div class="flex items-center justify-between gap-1 overflow-x-auto pb-0.5">${cells}</div>
+        </div>`;
+      }).join('');
+
+      list.querySelectorAll('[data-habit-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const h = data.habits.find((x) => x.id === btn.dataset.habitId);
+          if (!h) return;
+          const day = btn.dataset.habitDay;
+          if (h.days.includes(day)) h.days = h.days.filter((x) => x !== day);
+          else h.days.push(day);
+          save();
+          renderHabits();
+        });
+      });
+      list.querySelectorAll('[data-del-habit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          data.habits = data.habits.filter((x) => x.id !== btn.dataset.delHabit);
+          save();
+          renderHabits();
+          runGlobalSearch();
+        });
+      });
+    }
+
+    $('scHabitForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = $('scHabitInput').value.trim();
+      if (!title) return;
+      data.habits.unshift({ id: uidLocal(), title, days: [] });
+      $('scHabitInput').value = '';
+      save();
+      renderHabits();
+      runGlobalSearch();
+      notify(`Habit "${title}" ditambahkan!`, 'success');
+    });
+
+    // ---------- Kalkulator IPK & IPS Semester ----------
+    function renderGpa() {
+      const list = $('scGpaList');
+      const gpaBadge = $('scGpaBadge');
+      const sksBadge = $('scGpaSksBadge');
+      const predEl = $('scGpaPredikat');
+      if (!list) return;
+
+      let totalSks = 0;
+      let totalPoints = 0;
+      data.gpaCourses.forEach((c) => {
+        totalSks += c.sks;
+        totalPoints += c.sks * c.gradePoint;
+      });
+      const gpa = totalSks > 0 ? totalPoints / totalSks : 0;
+      const predikat = totalSks === 0
+        ? 'Belum ada nilai'
+        : gpa >= 3.51
+          ? 'Cum Laude'
+          : gpa >= 3.01
+            ? 'Sangat Memuaskan'
+            : gpa >= 2.76
+              ? 'Memuaskan'
+              : 'Perlu Ditingkatkan';
+
+      if (gpaBadge) gpaBadge.textContent = `IPK: ${gpa.toFixed(2)}`;
+      if (sksBadge) sksBadge.textContent = `${totalSks} SKS`;
+      if (predEl) predEl.textContent = predikat;
+
+      if (!data.gpaCourses.length) {
+        list.innerHTML = '<div class="sc-item text-xs sc-muted text-center sm:col-span-2">Tambahkan mata kuliah untuk menghitung IPK / IPS otomatis.</div>';
+        return;
+      }
+
+      list.innerHTML = data.gpaCourses.map((c) => `
+        <div class="sc-item flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-semibold truncate">${esc(c.name)}</p>
+            <p class="text-[10px] sc-muted mt-0.5">${c.sks} SKS • Bobot ${c.gradePoint.toFixed(1)}</p>
+          </div>
+          <span class="sc-badge ${c.gradePoint >= 3.5 ? 'sc-badge-green' : c.gradePoint >= 2.5 ? 'sc-badge-amber' : 'sc-badge-rose'}">${esc(c.gradeLabel)}</span>
+          <button type="button" data-del-gpa="${esc(c.id)}" class="sc-btn-ghost sc-btn-sm" aria-label="Hapus mata kuliah">✕</button>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-del-gpa]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          data.gpaCourses = data.gpaCourses.filter((x) => x.id !== btn.dataset.delGpa);
+          save();
+          renderGpa();
+          runGlobalSearch();
+        });
+      });
+    }
+
+    $('scGpaForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = $('scGpaCourse').value.trim();
+      const sks = Math.max(1, Math.min(12, Number($('scGpaSks').value) || 3));
+      const sel = $('scGpaGrade');
+      const gradePoint = Number(sel.value) || 0;
+      const gradeLabel = sel.options[sel.selectedIndex]?.textContent?.split(' ')[0] || 'A';
+      if (!name) return;
+      data.gpaCourses.push({ id: uidLocal(), name, sks, gradePoint, gradeLabel });
+      $('scGpaCourse').value = '';
+      save();
+      renderGpa();
+      runGlobalSearch();
+      notify(`Mata kuliah "${name}" ditambahkan.`, 'success');
+    });
+
+    // ---------- Latihan Napas Fokus (Box 4-4-4-4 / 4-7-8) ----------
+    let breathTimer = null;
+    let breathRunning = false;
+    let breathCycles = 0;
+    let breathPhaseIdx = 0;
+    let breathSecLeft = 0;
+
+    function getBreathPhases() {
+      const mode = $('scBreathMode')?.value || 'box';
+      if (mode === 'relax') {
+        return [
+          { label: 'Tarik', cls: 'inhale', secs: 4 },
+          { label: 'Tahan', cls: 'hold', secs: 7 },
+          { label: 'Hembus', cls: 'exhale', secs: 8 }
+        ];
+      }
+      return [
+        { label: 'Tarik', cls: 'inhale', secs: 4 },
+        { label: 'Tahan', cls: 'hold', secs: 4 },
+        { label: 'Hembus', cls: 'exhale', secs: 4 },
+        { label: 'Tahan', cls: 'exhale', secs: 4 }
+      ];
+    }
+
+    function stopBreathing() {
+      breathRunning = false;
+      clearInterval(breathTimer);
+      breathTimer = null;
+      const ring = $('scBreathRing');
+      if (ring) ring.className = 'sc-breath-ring';
+      if ($('scBreathPhase')) $('scBreathPhase').textContent = 'Siap';
+      if ($('scBreathCount')) $('scBreathCount').textContent = '0';
+      if ($('scBreathToggleBtn')) $('scBreathToggleBtn').textContent = '▶ Mulai Napas';
+    }
+
+    function applyBreathPhase() {
+      const phases = getBreathPhases();
+      const phase = phases[breathPhaseIdx];
+      const ring = $('scBreathRing');
+      if (ring) ring.className = `sc-breath-ring ${phase.cls}`;
+      if ($('scBreathPhase')) $('scBreathPhase').textContent = phase.label;
+      if ($('scBreathCount')) $('scBreathCount').textContent = String(breathSecLeft);
+    }
+
+    function toggleBreathing() {
+      if (breathRunning) {
+        stopBreathing();
+        return;
+      }
+      breathRunning = true;
+      breathCycles = 0;
+      breathPhaseIdx = 0;
+      const phases = getBreathPhases();
+      breathSecLeft = phases[0].secs;
+      if ($('scBreathCycles')) $('scBreathCycles').textContent = '0 siklus';
+      if ($('scBreathToggleBtn')) $('scBreathToggleBtn').textContent = '■ Berhenti';
+      applyBreathPhase();
+
+      breathTimer = setInterval(() => {
+        if (!breathRunning) return;
+        breathSecLeft--;
+        if (breathSecLeft <= 0) {
+          const allPhases = getBreathPhases();
+          breathPhaseIdx++;
+          if (breathPhaseIdx >= allPhases.length) {
+            breathPhaseIdx = 0;
+            breathCycles++;
+            if ($('scBreathCycles')) $('scBreathCycles').textContent = `${breathCycles} siklus`;
+          }
+          breathSecLeft = allPhases[breathPhaseIdx].secs;
+          applyBreathPhase();
+        } else {
+          if ($('scBreathCount')) $('scBreathCount').textContent = String(breathSecLeft);
+        }
+      }, 1000);
+    }
+
+    $('scBreathToggleBtn')?.addEventListener('click', toggleBreathing);
+    $('scBreathMode')?.addEventListener('change', () => { if (breathRunning) stopBreathing(); });
+
+    // ---------- Mata Kuliah & Daftar Bab (Ruang Belajar) ----------
+    let activeStudyCourseId = null;
+    const expandedChapterIds = new Set();
+
+    function renderStudyCourses() {
+      const badge = $('studyCoursesCountBadge');
+      const tabsEl = $('studyCourseTabs');
+      const detailEl = $('studyCourseDetail');
+      if (!tabsEl || !detailEl) return;
+
+      if (badge) badge.textContent = `${data.studyCourses.length} matkul`;
+
+      if (!data.studyCourses.length) {
+        activeStudyCourseId = null;
+        tabsEl.innerHTML = '<div class="text-xs text-slate-500 py-1">Belum ada mata kuliah. Tambahkan matkul pertamamu di atas untuk mulai menyusun bab!</div>';
+        detailEl.classList.add('hidden');
+        return;
+      }
+
+      if (!data.studyCourses.some((c) => c.id === activeStudyCourseId)) {
+        activeStudyCourseId = data.studyCourses[0].id;
+      }
+
+      tabsEl.innerHTML = data.studyCourses.map((c) => {
+        const isActive = c.id === activeStudyCourseId;
+        const doneCount = c.chapters.filter((ch) => ch.done).length;
+        return `<button type="button" data-course-tab="${esc(c.id)}" class="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${isActive ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm' : 'bg-slate-950/70 text-slate-300 border-slate-800 hover:border-indigo-500/40'}">
+          <span>📘</span>
+          <span class="max-w-[160px] truncate">${esc(c.name)}</span>
+          <span class="text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400'}">${doneCount}/${c.chapters.length}</span>
+        </button>`;
+      }).join('');
+
+      tabsEl.querySelectorAll('[data-course-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeStudyCourseId = btn.dataset.courseTab;
+          renderStudyCourses();
+        });
+      });
+
+      const course = data.studyCourses.find((c) => c.id === activeStudyCourseId);
+      if (!course) {
+        detailEl.classList.add('hidden');
+        return;
+      }
+      detailEl.classList.remove('hidden');
+
+      const totalCh = course.chapters.length;
+      const doneCh = course.chapters.filter((ch) => ch.done).length;
+      const pct = totalCh ? Math.round((doneCh / totalCh) * 100) : 0;
+
+      if ($('studyActiveCourseTitle')) $('studyActiveCourseTitle').textContent = course.name;
+      if ($('studyActiveCourseMeta')) {
+        $('studyActiveCourseMeta').textContent = course.code || `${totalCh} bab`;
+      }
+      if ($('studyActiveCourseBar')) $('studyActiveCourseBar').style.width = `${pct}%`;
+      if ($('studyActiveCoursePct')) $('studyActiveCoursePct').textContent = `${doneCh}/${totalCh} (${pct}%)`;
+
+      const chList = $('studyChapterList');
+      if (!chList) return;
+      if (!totalCh) {
+        chList.innerHTML = '<div class="text-xs text-slate-500 text-center py-4 rounded-xl border border-dashed border-slate-800">Belum ada bab. Tambahkan bab pertama di atas (mis. <b>Bab 1: Pendahuluan</b>).</div>';
+        return;
+      }
+
+      chList.innerHTML = course.chapters.map((ch, idx) => {
+        const isExpanded = expandedChapterIds.has(ch.id);
+        return `<div class="rounded-xl bg-slate-900 border ${ch.done ? 'border-emerald-500/30 opacity-80' : 'border-slate-800'} p-2.5 space-y-2">
+          <div class="flex items-start gap-2.5">
+            <input type="checkbox" data-ch-toggle="${esc(ch.id)}" ${ch.done ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-emerald-500 cursor-pointer flex-shrink-0" aria-label="Tandai bab selesai" />
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-semibold ${ch.done ? 'line-through text-slate-400' : 'text-slate-100'}">${idx + 1}. ${esc(ch.title)}</p>
+              ${ch.notes && !isExpanded ? `<p class="text-[10px] text-slate-400 truncate mt-0.5">📝 ${esc(ch.notes)}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-1 flex-shrink-0">
+              <button type="button" data-ch-study="${esc(ch.id)}" title="Muat ke form AI Ruang Belajar" class="text-[10px] font-semibold px-2 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-indigo-200 transition">✨ AI</button>
+              <button type="button" data-ch-todo="${esc(ch.id)}" title="Tambahkan ke To-Do List" class="text-[10px] px-2 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/30 text-emerald-200 transition">+ To-Do</button>
+              <button type="button" data-ch-note="${esc(ch.id)}" title="Catatan bab" class="text-[10px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">${isExpanded ? '▾' : '📝'}</button>
+              <button type="button" data-ch-del="${esc(ch.id)}" title="Hapus bab" class="text-[10px] px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-900/50 text-slate-400 hover:text-rose-300 transition">✕</button>
+            </div>
+          </div>
+          ${isExpanded ? `
+            <div class="pl-6 space-y-2 pt-2 border-t border-slate-800/80">
+              <textarea data-ch-textarea="${esc(ch.id)}" rows="3" placeholder="Tulis ringkasan, rumus penting, atau poin kunci bab ini..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200 resize-y focus:outline-none focus:border-indigo-500">${esc(ch.notes)}</textarea>
+              <div class="flex justify-end">
+                <button type="button" data-ch-save-note="${esc(ch.id)}" class="text-[11px] font-semibold px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition">Simpan Catatan Bab</button>
+              </div>
+            </div>
+          ` : ''}
+        </div>`;
+      }).join('');
+
+      chList.querySelectorAll('[data-ch-toggle]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          const ch = course.chapters.find((x) => x.id === cb.dataset.chToggle);
+          if (!ch) return;
+          ch.done = cb.checked;
+          save();
+          renderStudyCourses();
+        });
+      });
+      chList.querySelectorAll('[data-ch-study]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ch = course.chapters.find((x) => x.id === btn.dataset.chStudy);
+          if (!ch) return;
+          if ($('studyTopicInput')) $('studyTopicInput').value = `${course.name} — ${ch.title}`;
+          if ($('studyMaterialInput')) $('studyMaterialInput').value = ch.notes || '';
+          $('studyTopicInput')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          $('studyTopicInput')?.focus();
+          notify(`"${ch.title}" dimuat ke form belajar AI!`, 'success');
+        });
+      });
+      chList.querySelectorAll('[data-ch-todo]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ch = course.chapters.find((x) => x.id === btn.dataset.chTodo);
           if (!ch) return;
           const ok = bridge()?.addTodo?.({
             title: `Pelajari ${course.name}: ${ch.title}`,

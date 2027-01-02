@@ -126,14 +126,14 @@
       color-scheme: light;
 
       /* Surfaces — Light Clearday */
-      --sc-bg: #fcfcfe;
+      --sc-bg: #FCFCFE;
       --sc-bg-glow-1: transparent;
       --sc-bg-glow-2: transparent;
       --sc-sidebar: #ffffff;
       --sc-header: #ffffff;
       --sc-surface: #ffffff;
-      --sc-surface-2: #eef2f8;
-      --sc-surface-3: #dcebfd;
+      --sc-surface-2: #EEF2F8;
+      --sc-surface-3: #DCEBFD;
       --sc-surface-soft: #f4f7fc;
       --sc-input: #ffffff;
       --sc-hover: #eaf1fb;
@@ -159,15 +159,15 @@
       --sc-ring: rgba(18, 87, 227, 0.24);
 
       /* Semantic Tokens */
-      --sc-emerald-soft: #dff5e4;
+      --sc-emerald-soft: #DFF5E4;
       --sc-emerald-border: #8dbb98;
-      --sc-emerald-text: #176b39;
+      --sc-emerald-text: #176B39;
       --sc-amber-soft: #f5f1e8;
       --sc-amber-border: #e5dac1;
       --sc-amber-text: #786647;
-      --sc-rose-soft: #fde7e5;
-      --sc-rose-border: #d98a85;
-      --sc-rose-text: #a61b18;
+      --sc-rose-soft: #FDE7E5;
+      --sc-rose-border: #C5221F;
+      --sc-rose-text: #C5221F;
       --sc-sky-soft: #e8f1fd;
       --sc-sky-border: #a8c4ed;
       --sc-sky-text: #1552c8;
@@ -216,6 +216,7 @@
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
       -webkit-tap-highlight-color: transparent;
+      font-variant-numeric: tabular-nums lining-nums;
     }
     body :is(h1, h2) {
       font-family: var(--sc-font-display) !important;
@@ -317,6 +318,8 @@
     header {
       background: var(--sc-surface) !important;
       border-bottom: 1px solid var(--sc-border) !important;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
     }
     header #pageTitle {
       color: var(--sc-text) !important;

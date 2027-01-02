@@ -9260,9 +9260,10 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
       activeCourse: 'studyhub_active_course',
       attachments: 'studyhub_course_attachments'
     };
-    const COURSE_MAX_FILE_BYTES = 100 * 1024;
-    const COURSE_MAX_TOTAL_CHARS = 500 * 1024;
+    const COURSE_MAX_FILE_BYTES = 5 * 1024 * 1024;
+    const COURSE_MAX_TOTAL_CHARS = 5 * 1024 * 1024;
     const COURSE_MAX_CONTEXT_CHARS = 24000;
+    const COURSE_MAX_PREVIEW_CHARS = 200000;
     const COURSE_WARN_STORAGE_BYTES = 4 * 1024 * 1024;
     const COURSE_COLORS = ['#1257e3', '#1b63d6', '#176b39', '#b45309', '#c5221f'];
     const COURSE_SUBMODE_META = {
@@ -9631,9 +9632,13 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
     function openCourseFilePreview(att) {
       const modal = $('courseFilePreviewModal');
       if (!modal || !att) return;
+      const raw = att.content || '';
+      const truncated = raw.length > COURSE_MAX_PREVIEW_CHARS;
       $('courseFilePreviewTitle').textContent = att.name;
-      $('courseFilePreviewMeta').textContent = `${String(att.type || 'txt').toUpperCase()} · ${Math.max(1, Math.round((att.size || att.content.length) / 1024))} KB · ${(att.content || '').length.toLocaleString('id-ID')} karakter`;
-      $('courseFilePreviewBody').textContent = att.content || '(Kosong)';
+      $('courseFilePreviewMeta').textContent = `${String(att.type || 'txt').toUpperCase()} · ${Math.max(1, Math.round((att.size || raw.length) / 1024))} KB · ${raw.length.toLocaleString('id-ID')} karakter${truncated ? ' (pratinjau sebagian)' : ''}`;
+      $('courseFilePreviewBody').textContent = raw
+        ? (truncated ? `${raw.slice(0, COURSE_MAX_PREVIEW_CHARS)}\n\n[Pratinjau dipotong di ${COURSE_MAX_PREVIEW_CHARS.toLocaleString('id-ID')} karakter agar tetap ringan.]` : raw)
+        : '(Kosong)';
       modal.classList.remove('hidden');
     }
 
@@ -9919,7 +9924,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h5 class="cw-title text-sm font-semibold text-[var(--sc-text)]">Lampiran Materi, Soal &amp; Spek Tubes</h5>
-              <p class="text-[11px] text-[var(--sc-muted)]">Centang file yang ingin dikirim ke konteks AI agar hemat token (.txt, .md, .csv · maks 100 KB/file).</p>
+              <p class="text-[11px] text-[var(--sc-muted)]">Centang file yang ingin dikirim ke konteks AI agar hemat token (.txt, .md, .csv · maks 5 MB/file).</p>
             </div>
             <span id="courseContextQuotaMeter" class="cw-num text-[11px] font-medium px-2.5 py-1 rounded-full bg-[var(--sc-surface-2)] border border-[var(--sc-border)] text-[var(--sc-text-2)]">0/0 aktif · 0.0 KB / 24 KB</span>
           </div>
@@ -10033,7 +10038,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           return;
         }
         if (file.size > COURSE_MAX_FILE_BYTES) {
-          notify('Ukuran file maksimal 100 KB agar kuota lokal tetap aman.', 'error');
+          notify('Ukuran file maksimal 5 MB.', 'error');
           e.target.value = '';
           return;
         }
@@ -10043,7 +10048,7 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           if (!content) { notify('File kosong, tidak ada teks untuk disimpan.', 'error'); e.target.value = ''; return; }
           const totalChars = courseAttachments.reduce((s, a) => s + (a.content?.length || 0), 0) + content.length;
           if (totalChars > COURSE_MAX_TOTAL_CHARS) {
-            notify('Total ukuran semua lampiran melebihi batas 500 KB. Hapus lampiran lama terlebih dahulu.', 'error');
+            notify('Total ukuran semua lampiran melebihi batas 5 MB. Hapus lampiran lama terlebih dahulu.', 'error');
             e.target.value = '';
             return;
           }
@@ -10057,7 +10062,11 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
             active: true,
             createdAt: new Date().toISOString()
           });
-          saveWorkspaceCloud([COURSE_STORAGE_KEYS.attachments]);
+          if (!saveWorkspaceCloud([COURSE_STORAGE_KEYS.attachments])) {
+            courseAttachments.shift();
+            e.target.value = '';
+            return;
+          }
           syncCourseAIContext(course);
           renderCourseAttachmentSection(course);
           renderCourseGrid();
@@ -10074,12 +10083,12 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
         const content = (contentEl?.value || '').trim();
         if (!content) { notify('Isi teks materi atau spesifikasi terlebih dahulu.', 'error'); contentEl?.focus(); return; }
         if (content.length > COURSE_MAX_FILE_BYTES) {
-          notify('Teks tempel maksimal ~100 KB per catatan.', 'error');
+          notify('Teks tempel maksimal ~5 MB per catatan.', 'error');
           return;
         }
         const totalChars = courseAttachments.reduce((s, a) => s + (a.content?.length || 0), 0) + content.length;
         if (totalChars > COURSE_MAX_TOTAL_CHARS) {
-          notify('Total lampiran melebihi batas 500 KB. Hapus lampiran lama terlebih dahulu.', 'error');
+          notify('Total lampiran melebihi batas 5 MB. Hapus lampiran lama terlebih dahulu.', 'error');
           return;
         }
         const existingCount = getCourseAttachments(course.id).length;
@@ -10094,9 +10103,12 @@ document.getElementById('closeVideoCardBtn').addEventListener('click', () => {
           active: true,
           createdAt: new Date().toISOString()
         });
+        if (!saveWorkspaceCloud([COURSE_STORAGE_KEYS.attachments])) {
+          courseAttachments.shift();
+          return;
+        }
         if (titleEl) titleEl.value = '';
         if (contentEl) contentEl.value = '';
-        saveWorkspaceCloud([COURSE_STORAGE_KEYS.attachments]);
         syncCourseAIContext(course);
         renderCourseAttachmentSection(course);
         renderCourseGrid();
